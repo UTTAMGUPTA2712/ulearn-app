@@ -1,0 +1,131 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+part 'database.g.dart';
+
+/// Chat history shown in the Chat tab and replayed to Gemini.
+@DataClassName('Message')
+class Messages extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// 'user' or 'model' (Gemini role names).
+  TextColumn get role => text()();
+  TextColumn get content => text()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// One atomic fact about the user's life.
+@DataClassName('Memory')
+class Memories extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// profile | preference | goal | routine | person | work | health | finance | learning | other
+  TextColumn get category => text()();
+  TextColumn get content => text()();
+  RealColumn get confidence => real().withDefault(const Constant(0.8))();
+
+  /// null = active, 0 = forgotten, > 0 = id of the fact that replaced this one.
+  IntColumn get supersededBy => integer().nullable()();
+
+  /// Float32 embedding vector packed as bytes.
+  BlobColumn get embedding => blob().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// A scheduled job. Either fires once (only [nextRunAt] set), daily at
+/// [atMinuteOfDay], or every [intervalMinutes] inside an optional time window.
+@DataClassName('Job')
+class Jobs extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// reminder | nudge | llm_task | news_watch | card_drop
+  TextColumn get kind => text()();
+  TextColumn get title => text()();
+
+  /// reminder/nudge: notification text. llm_task: the prompt.
+  /// news_watch: JSON {"queries": [...], "threshold": 7}. card_drop: topic.
+  TextColumn get payload => text()();
+  IntColumn get atMinuteOfDay => integer().nullable()();
+
+  /// Bit 0 = Monday ... bit 6 = Sunday. 127 = every day.
+  IntColumn get daysMask => integer().withDefault(const Constant(127))();
+  IntColumn get intervalMinutes => integer().nullable()();
+  IntColumn get windowStartMinute => integer().nullable()();
+  IntColumn get windowEndMinute => integer().nullable()();
+  DateTimeColumn get nextRunAt => dateTime().nullable()();
+  DateTimeColumn get lastRunAt => dateTime().nullable()();
+  BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+@DataClassName('JobRun')
+class JobRuns extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get jobId => integer()();
+
+  /// running | ok | error
+  TextColumn get status => text()();
+  TextColumn get output => text().nullable()();
+  DateTimeColumn get startedAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get finishedAt => dateTime().nullable()();
+}
+
+/// Token usage per Gemini call, for the cost meter.
+@DataClassName('UsageRecord')
+class LlmUsage extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get model => text()();
+  TextColumn get purpose => text()();
+  IntColumn get promptTokens => integer()();
+  IntColumn get outputTokens => integer()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// News links (or other items) already processed, so the LLM never sees them twice.
+@DataClassName('SeenItem')
+class SeenItems extends Table {
+  TextColumn get hash => text()();
+  TextColumn get source => text()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {hash};
+}
+
+/// Flashcards. FSRS fields are ready for the spaced-repetition scheduler.
+@DataClassName('StudyCard')
+class StudyCards extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get topic => text()();
+  TextColumn get front => text()();
+  TextColumn get back => text()();
+  DateTimeColumn get due => dateTime().withDefault(currentDateAndTime)();
+  RealColumn get stability => real().withDefault(const Constant(0))();
+  RealColumn get difficulty => real().withDefault(const Constant(0))();
+  IntColumn get reps => integer().withDefault(const Constant(0))();
+  IntColumn get lapses => integer().withDefault(const Constant(0))();
+
+  /// FSRS state: 0 new, 1 learning, 2 review, 3 relearning.
+  IntColumn get state => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+@DriftDatabase(
+  tables: [Messages, Memories, Jobs, JobRuns, LlmUsage, SeenItems, StudyCards],
+)
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
+
+  /// One instance per isolate. The UI isolate and the background (alarm /
+  /// WorkManager) isolates share the same file safely via drift's isolate support.
+  static final AppDatabase instance = AppDatabase();
+
+  @override
+  int get schemaVersion => 1;
+
+  static QueryExecutor _open() => driftDatabase(
+        name: 'ulearn',
+        native: const DriftNativeOptions(shareAcrossIsolates: true),
+      );
+}

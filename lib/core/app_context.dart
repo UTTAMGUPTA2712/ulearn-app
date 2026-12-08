@@ -1,0 +1,35 @@
+import 'agent/agent.dart';
+import 'db/database.dart';
+import 'llm/gemini_client.dart';
+import 'memory/memory_service.dart';
+import 'scheduler/scheduler.dart';
+import 'secure/secrets.dart';
+
+/// Everything a screen or background job needs, wired once per isolate.
+class AppContext {
+  AppContext._(this.db, this.gemini, this.settings);
+
+  final AppDatabase db;
+  final GeminiClient gemini;
+  final ModelSettings settings;
+
+  late final MemoryService memory = MemoryService(db, gemini, settings);
+  late final Scheduler scheduler = Scheduler(db);
+  late final Agent agent = Agent(this);
+
+  /// Returns null until the user has saved an API key.
+  static Future<AppContext?> create(AppDatabase db) async {
+    final key = await Secrets.apiKey();
+    if (key == null || key.isEmpty) return null;
+    final settings = await Secrets.models();
+    final gemini = GeminiClient(key, onUsage: (model, purpose, prompt, output) async {
+      await db.into(db.llmUsage).insert(LlmUsageCompanion.insert(
+            model: model,
+            purpose: purpose,
+            promptTokens: prompt,
+            outputTokens: output,
+          ));
+    });
+    return AppContext._(db, gemini, settings);
+  }
+}
