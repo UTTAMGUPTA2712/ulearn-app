@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../app_context.dart';
 import '../db/database.dart';
+import '../learning/learning_service.dart';
 import '../llm/gemini_client.dart';
 import '../memory/memory_service.dart';
 import '../scheduler/scheduler.dart';
@@ -220,6 +221,20 @@ List<AgentTool> buildTools(AppContext ctx) {
               ));
         }
         return {'saved': cards.length};
+      },
+    ),
+    AgentTool(
+      name: 'learning_progress',
+      description: 'Get the user\'s flashcard topics, cards due now, and review streak.',
+      handler: (_) async {
+        final cards = await db.select(db.studyCards).get();
+        final topics = LearningService.summarise(cards, DateTime.now());
+        return {
+          'streak_days': await ctx.learning.streakDays(),
+          'topics': [
+            for (final t in topics) {'topic': t.topic, 'cards': t.total, 'due': t.due},
+          ],
+        };
       },
     ),
   ];

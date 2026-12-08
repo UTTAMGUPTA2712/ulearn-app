@@ -40,7 +40,10 @@ class SchedulesScreen extends StatelessWidget {
         ],
       ),
       body: StreamBuilder<List<Job>>(
-        stream: (db.select(db.jobs)..orderBy([(t) => OrderingTerm.asc(t.nextRunAt)])).watch(),
+        stream: (db.select(db.jobs)
+              ..where((t) => t.kind.equals(Scheduler.snoozeKind).not())
+              ..orderBy([(t) => OrderingTerm.asc(t.nextRunAt)]))
+            .watch(),
         builder: (context, snap) {
           final jobs = snap.data ?? const <Job>[];
           if (jobs.isEmpty) {

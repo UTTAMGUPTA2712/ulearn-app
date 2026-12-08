@@ -5,8 +5,11 @@ import 'package:drift/drift.dart';
 
 import '../app_context.dart';
 import '../db/database.dart';
+import '../learning/learning_service.dart';
 import '../llm/gemini_client.dart';
+import '../notifications/notification_actions.dart';
 import '../notifications/notifier.dart';
+import 'scheduler.dart';
 
 /// Executes one job by kind. Returns a short text stored in job_runs.output.
 class JobRunner {
@@ -21,7 +24,17 @@ class JobRunner {
     switch (job.kind) {
       case 'reminder':
       case 'nudge':
-        await Notifier.show(job.id, job.title, job.payload);
+      case Scheduler.snoozeKind:
+        await Notifier.show(
+          job.id,
+          job.title,
+          job.payload,
+          payload: 'job:${job.id}',
+          actions: [
+            Notifier.action(Notifier.jobDone, 'Done'),
+            Notifier.action(Notifier.jobSnooze, 'Snooze $snoozeMinutes min'),
+          ],
+        );
         return 'notified';
       case 'llm_task':
         return _llmTask(job);
@@ -173,17 +186,26 @@ class JobRunner {
   // ---------------------------------------------------------- card_drop
 
   Future<String> _cardDrop(Job job) async {
-    final card = await (db.select(db.studyCards)
-          ..where((t) => t.due.isSmallerOrEqualValue(DateTime.now()))
-          ..orderBy([(t) => OrderingTerm.asc(t.due)])
-          ..limit(1))
-        .getSingleOrNull();
-
-    if (card != null) {
-      await Notifier.show(900000 + card.id, '🧠 ${card.topic}: ${card.front}', card.back);
-      // Until FSRS grading lands, push the card a day out so the next drop shows another.
-      await (db.update(db.studyCards)..where((t) => t.id.equals(card.id))).write(
-          StudyCardsCompanion(due: Value(DateTime.now().add(const Duration(days: 1)))));
+    final due = await LearningService(db).due(limit: 20);
+    if (due.isNotEmpty) {
+      // Avoid repeating a card the user ignored in the last few drops.
+      final recent = await (db.select(db.jobRuns)
+            ..where((t) => t.jobId.equals(job.id))
+            ..orderBy([(t) => OrderingTerm.desc(t.id)])
+            ..limit(3))
+          .get();
+      final recentIds = {for (final r in recent) int.tryParse((r.output ?? '').replaceFirst('card ', ''))};
+      final card = due.firstWhere((c) => !recentIds.contains(c.id), orElse: () => due.first);
+      await Notifier.show(
+        900000 + card.id,
+        '🧠 ${card.topic}',
+        '${card.front}\n\nTap to see the answer.',
+        payload: 'card:${card.id}',
+        actions: [
+          Notifier.action(Notifier.cardAgain, 'Forgot'),
+          Notifier.action(Notifier.cardGood, 'Got it'),
+        ],
+      );
       return 'card ${card.id}';
     }
 

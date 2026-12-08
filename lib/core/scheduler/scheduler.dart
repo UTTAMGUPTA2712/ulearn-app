@@ -15,6 +15,10 @@ class Scheduler {
   final AppDatabase db;
 
   static const alarmId = 4242;
+
+  /// One-off copies created by a notification's Snooze button. Hidden from the
+  /// Schedules list and cleaned up a day after they fire.
+  static const snoozeKind = 'snooze';
   static const minIntervalMinutes = 15;
   static const dayNames = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
@@ -154,6 +158,12 @@ class Scheduler {
   /// so the alarm and the WorkManager safety net never run it twice.
   Future<int> runDue(AppContext? ctx) async {
     final now = DateTime.now();
+    await (db.delete(db.jobs)
+          ..where((t) =>
+              t.kind.equals(snoozeKind) &
+              t.enabled.equals(false) &
+              t.lastRunAt.isSmallerThanValue(now.subtract(const Duration(days: 1)))))
+        .go();
     final due = await (db.select(db.jobs)
           ..where((t) =>
               t.enabled.equals(true) &

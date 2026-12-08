@@ -5,6 +5,7 @@ A personal AI assistant for Android that runs entirely on your phone. It uses **
 What it does:
 
 - **Setup bot:** a chat-based onboarding that learns who you are.
+- **Learn tab:** AI-written flashcards, spaced-repetition review, quizzes, streaks.
 - **Web search and scraping:** answers questions with sources, and reads pages for you.
 - **Scheduler that runs in the background:** reminders, recurring AI tasks, news watching.
 - **Market news alerts:** tells you when a headline could move your stocks.
@@ -117,8 +118,13 @@ Sideloading means the Play Store's rules on exact alarms and battery exemptions 
 | Market news pipeline (Google News RSS → skip already-seen → LLM impact score → alert) | ✅ done |
 | Token usage log | ✅ done |
 | Unit tests for the next-run calculation | ✅ done |
-| Flashcard review UI + FSRS grading | ⏳ next |
-| Notification action buttons (Done / Snooze / Again / Good) | ⏳ next |
+| Learn tab: topics, due count, streak, AI-generated flashcards (beginner / mid / advanced) | ✅ done |
+| Flashcard review with FSRS spaced repetition (Again / Hard / Good / Easy, with the next interval shown on each button) | ✅ done |
+| AI quizzes (multiple choice, focused on cards you keep forgetting); missed questions become cards; scores saved to memory | ✅ done |
+| Notification buttons: cards → Forgot / Got it (graded without opening the app); reminders → Done / Snooze 10 min | ✅ done |
+| Tapping a card notification opens that card with its answer | ✅ done |
+| Unit tests for FSRS and streaks | ✅ done |
+| Syllabus / lesson plans per topic | ⏳ next |
 | Voice: speech-to-text, text-to-speech, Gemini Live mock interviews | ⏳ planned |
 | Gmail / Calendar / Tasks via Google Sign-In | ⏳ planned |
 | SQLCipher encryption, Drive backup, biometric lock | ⏳ planned |
@@ -169,12 +175,14 @@ If you'll only ever use Android and know Kotlin, native Kotlin + Jetpack Compose
 
 ```
 PHONE
- UI ── Chat · Schedules · Memory · Settings   (later: Today · Learn · Interview · Inbox)
+ UI ── Chat · Learn · Schedules · Memory · Settings   (later: Today · Interview · Inbox)
   │
  Agent core ── builds prompt → calls Gemini → runs tool calls → repeats (max 6 steps)
   ├─ Memory service     facts + embeddings + replacement history
   ├─ Scheduler service  exact alarms + WorkManager + notifications
-  └─ Tools              web_search, read_url, remember, schedule_*, create_flashcards, (gmail_*)
+  ├─ Learning service   FSRS reviews, card + quiz generation, streaks
+  └─ Tools              web_search, read_url, remember, schedule_*, create_flashcards,
+                        learning_progress, (gmail_*)
   │
  SQLite (drift)  ← the only database
 
@@ -247,7 +255,8 @@ If there are no new headlines, **no LLM call is made**, so background runs cost 
 ### Scheduler and reminders
 - Set schedules in plain language: one-off or repeating, on certain weekdays, with active hours.
 - A schedules screen to turn jobs on or off, run one now, see its run history, or delete it.
-- *Planned:* notification buttons (Done, Snooze, Tell me more), quiet hours, a cost per run.
+- Reminder and nudge notifications have **Done** and **Snooze 10 min** buttons. A snooze creates a hidden one-off job, which is cleaned up a day after it fires.
+- *Planned:* a "Tell me more" button, quiet hours, a cost per run.
 
 ### Web search and scraping
 - Answers with source links (`web_search`).
@@ -261,10 +270,16 @@ If there are no new headlines, **no LLM call is made**, so background runs cost 
 - Shown as information, not financial advice.
 
 ### Learning coach
-- In teaching mode the chat asks you questions instead of lecturing.
-- `create_flashcards` saves cards to SQLite.
-- `card_drop` jobs show a due card, or a fresh quick fact on your topic, at the intervals you set.
-- *Planned:* topic → syllabus → lessons, quizzes, FSRS spaced repetition, grading a card straight from the notification (Again / Good), streaks and a weekly recap.
+- **Learn tab:** your topics, with how many cards each has and how many are due, plus a day streak and a "Review" button.
+- **New topic:** Gemini writes 5–30 flashcards at the level you pick (beginner / mid / advanced), tailored to what it knows about you. It never repeats cards you already have.
+- **Review:** see the question → show the answer → grade it Again / Hard / Good / Easy. Each button shows when you'll see the card next (e.g. "Good · 4d").
+  - It uses **FSRS** (`lib/core/learning/fsrs.dart`, the algorithm Anki uses), so cards you know well come back rarely and hard ones come back often.
+  - Cards you mark "Again" come back later in the same session.
+  - If nothing is due, you can practise a topic anyway.
+- **Quiz me:** Gemini writes a multiple-choice quiz and focuses on cards you keep forgetting. You see an explanation after each answer. At the end you can turn missed questions into flashcards, and your score is saved to memory so the coach in chat knows your progress.
+- **Teaching in chat:** the chat asks you questions instead of lecturing. `create_flashcards` saves cards from the conversation, and `learning_progress` lets the coach see your topics, due cards and streak.
+- **Daily cards:** `card_drop` jobs send a due card at the intervals you set. You can tap **Forgot / Got it** right on the notification, and it's graded in the background without opening the app. Tapping the notification itself opens that card with its answer. When no cards are due, you get a fresh quick fact on the job's topic instead.
+- *Planned:* syllabus → lessons per topic, a weekly "what you learned" recap.
 
 ### Wellness nudges
 - `nudge` jobs: walk, water, stretch, screen breaks.
@@ -306,10 +321,13 @@ jobs            schedules (kind, title, payload, at_minute_of_day, days_mask,
 job_runs        run history (status, output)
 llm_usage       tokens per call (model, purpose)
 seen_items      already-processed news links
-study_cards     flashcards with FSRS fields (due, stability, difficulty, reps, lapses, state)
+study_cards     flashcards with FSRS fields (due, stability, difficulty, reps, lapses, state, last_review_at)
+card_reviews    review log (rating, elapsed days, interval) for streaks and future FSRS tuning
 ```
 
-Planned tables: `conversations`, `memories_fts`, `page_snapshots`, `topics`, `lessons`, `card_reviews`, `interviews`, `interview_turns`.
+Planned tables: `conversations`, `memories_fts`, `page_snapshots`, `topics`, `lessons`, `interviews`, `interview_turns`.
+
+The schema is at version 2. Migrations live in `AppDatabase.migration` (`lib/core/db/database.dart`). After changing a table, bump `schemaVersion`, add a step in `onUpgrade`, and re-run `build_runner`.
 
 ---
 
@@ -348,7 +366,7 @@ Riskiest parts first:
 2. ✅ Scheduler + notifications. **Run it on your own phone for a few days** before building more on top.
 3. ✅ Memory: extraction, replacement history, memory screen.
 4. ✅ Agent tools: search, reading URLs, scheduling by chat, flashcards.
-5. ⏳ Learning: flashcard review screen, FSRS, notification grading, syllabus/lessons.
+5. ✅ Learning: flashcard review screen, FSRS, notification grading, quizzes. (⏳ syllabus/lessons)
 6. ⏳ Market watcher: summaries, price alerts through Sheets.
 7. ⏳ Gmail, Calendar and Tasks. Check that background jobs can get a fresh login token without opening the app.
 8. ⏳ Voice and mock interviewer (Gemini Live API).
@@ -370,7 +388,10 @@ lib/
     agent/agent.dart                tool-calling loop + system prompt + setup bot
     agent/tools.dart                tool definitions and handlers
     memory/memory_service.dart      fact extraction, retrieval, embeddings
-    notifications/notifier.dart     local notifications
+    learning/fsrs.dart              FSRS spaced-repetition algorithm (pure Dart)
+    learning/learning_service.dart  reviews, card + quiz generation, streaks
+    notifications/notifier.dart     local notifications, action buttons, tap stream
+    notifications/notification_actions.dart  Forgot/Got it/Done/Snooze handlers (work with the app closed)
     scheduler/scheduler.dart        next-run calculation, job claiming, alarm setup
     scheduler/background.dart       alarm and WorkManager background entry points
     scheduler/job_runner.dart       reminder / llm_task / news_watch / card_drop
@@ -378,9 +399,13 @@ lib/
     setup/setup_screen.dart         API key + model picker
     home/home_shell.dart            bottom navigation
     chat/chat_screen.dart           chat UI + confirm dialogs
+    learn/learn_screen.dart         topics, due count, streak, new topic
+    learn/review_screen.dart        flashcard review with FSRS grading
+    learn/quiz_screen.dart          AI multiple-choice quiz
     schedules/schedules_screen.dart jobs list, enable/disable, run now, history
     memory/memory_screen.dart       view/add/delete facts
     settings/settings_screen.dart   models, usage, reset key
 test/
   scheduler_test.dart               next-run calculation tests
+  fsrs_test.dart                    spaced-repetition and streak tests
 ```

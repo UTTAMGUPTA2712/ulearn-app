@@ -108,11 +108,25 @@ class StudyCards extends Table {
 
   /// FSRS state: 0 new, 1 learning, 2 review, 3 relearning.
   IntColumn get state => integer().withDefault(const Constant(0))();
+  DateTimeColumn get lastReviewAt => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+/// Review log: one row per grade, used for streaks and future FSRS tuning.
+@DataClassName('CardReview')
+class CardReviews extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get cardId => integer()();
+
+  /// 1 again, 2 hard, 3 good, 4 easy.
+  IntColumn get rating => integer()();
+  RealColumn get elapsedDays => real()();
+  IntColumn get intervalMinutes => integer()();
+  DateTimeColumn get reviewedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 @DriftDatabase(
-  tables: [Messages, Memories, Jobs, JobRuns, LlmUsage, SeenItems, StudyCards],
+  tables: [Messages, Memories, Jobs, JobRuns, LlmUsage, SeenItems, StudyCards, CardReviews],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
@@ -122,7 +136,18 @@ class AppDatabase extends _$AppDatabase {
   static final AppDatabase instance = AppDatabase();
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(studyCards, studyCards.lastReviewAt);
+            await m.createTable(cardReviews);
+          }
+        },
+      );
 
   static QueryExecutor _open() => driftDatabase(
         name: 'ulearn',
