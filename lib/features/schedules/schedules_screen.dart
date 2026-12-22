@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show OrderingTerm;
+import 'package:drift/drift.dart' show BooleanExpressionOperators, OrderingTerm;
 import 'package:flutter/material.dart';
 
 import '../../core/app_context.dart';
@@ -16,6 +16,11 @@ class SchedulesScreen extends StatelessWidget {
     'llm_task': Icons.auto_awesome,
     'news_watch': Icons.show_chart,
     'card_drop': Icons.style,
+    'page_watch': Icons.find_in_page_outlined,
+    'market_summary': Icons.candlestick_chart_outlined,
+    'price_alert': Icons.price_change_outlined,
+    'briefing': Icons.wb_sunny_outlined,
+    'backup': Icons.cloud_upload_outlined,
   };
 
   @override
@@ -62,7 +67,7 @@ class SchedulesScreen extends StatelessWidget {
           }
           return ListView.separated(
             itemCount: jobs.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
+            separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, i) {
               final job = jobs[i];
               return ListTile(
@@ -136,6 +141,6 @@ class SchedulesScreen extends StatelessWidget {
   }
 
   static String _fmt(DateTime t) =>
-      '${t.year}-${_2(t.month)}-${_2(t.day)} ${_2(t.hour)}:${_2(t.minute)}';
-  static String _2(int n) => n.toString().padLeft(2, '0');
+      '${t.year}-${_pad(t.month)}-${_pad(t.day)} ${_pad(t.hour)}:${_pad(t.minute)}';
+  static String _pad(int n) => n.toString().padLeft(2, '0');
 }

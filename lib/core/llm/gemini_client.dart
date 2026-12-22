@@ -49,7 +49,7 @@ typedef UsageLogger = Future<void> Function(
 /// Thin REST client for the Gemini Developer API using the user's own key.
 /// Docs: https://ai.google.dev/api
 class GeminiClient {
-  GeminiClient(String apiKey, {this.onUsage})
+  GeminiClient(this.apiKey, {this.onUsage})
       : _dio = Dio(BaseOptions(
           baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
           headers: {'x-goog-api-key': apiKey},
@@ -58,6 +58,7 @@ class GeminiClient {
           receiveTimeout: const Duration(minutes: 3),
         ));
 
+  final String apiKey;
   final Dio _dio;
   final UsageLogger? onUsage;
 
@@ -81,14 +82,30 @@ class GeminiClient {
       };
 
   /// Validates the key and returns models that support generateContent.
-  Future<List<String>> listModels() async {
+  Future<List<String>> listModels() => _modelsFor('generateContent');
+
+  /// The best voice-conversation model this key can use, or null.
+  Future<String?> liveModel() async => pickLiveModel(await _modelsFor('bidiGenerateContent'));
+
+  static String? pickLiveModel(List<String> names) {
+    // Preferred first. Others must be conversational, not translation etc.
+    for (final name in ['gemini-live-1', 'gemini-4-live', 'gemini-3.8-live']) {
+      if (names.contains(name)) return name;
+    }
+    final other = RegExp('translate|transcribe|duplex|robotics|tts');
+    return names
+        .where((n) => (n.contains('live') || n.contains('native-audio')) && !other.hasMatch(n))
+        .firstOrNull;
+  }
+
+  Future<List<String>> _modelsFor(String method) async {
     final data =
         await _call(() => _dio.get('/models', queryParameters: {'pageSize': 1000}));
     final models = ((data['models'] as List?) ?? const []).cast<Map>();
     return [
       for (final m in models)
         if (((m['supportedGenerationMethods'] as List?) ?? const [])
-            .contains('generateContent'))
+            .contains(method))
           (m['name'] as String).replaceFirst('models/', ''),
     ];
   }
@@ -112,7 +129,7 @@ class GeminiClient {
         },
       if (tools != null && tools.isNotEmpty) 'tools': tools,
       'generationConfig': {
-        if (temperature != null) 'temperature': temperature,
+        'temperature': ?temperature,
         if (responseSchema != null) ...{
           'responseMimeType': 'application/json',
           'responseSchema': responseSchema,

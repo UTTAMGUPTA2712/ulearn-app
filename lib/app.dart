@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'core/app_context.dart';
 import 'core/db/database.dart';
 import 'features/home/home_shell.dart';
+import 'features/lock/app_lock.dart';
 import 'features/setup/setup_screen.dart';
 
 class UlearnApp extends StatelessWidget {
@@ -19,6 +20,8 @@ class UlearnApp extends StatelessWidget {
         brightness: Brightness.dark,
         useMaterial3: true,
       ),
+      // Above the navigator, so the lock also covers open pages and dialogs.
+      builder: (_, child) => AppLock(child: child!),
       home: const RootGate(),
     );
   }
@@ -57,6 +60,20 @@ class _RootGateState extends State<RootGate> {
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        if (snap.hasError) {
+          return Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text('Ulearn could not open its data.\n\n${snap.error}', textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  FilledButton(onPressed: _reload, child: const Text('Try again')),
+                ]),
+              ),
+            ),
+          );
         }
         final ctx = snap.data;
         if (ctx == null) return SetupScreen(onDone: _reload);

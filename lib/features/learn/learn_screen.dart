@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/app_context.dart';
 import '../../core/db/database.dart';
 import '../../core/learning/learning_service.dart';
+import '../interview/interview_screens.dart';
+import 'course_screen.dart';
 import 'quiz_screen.dart';
 import 'review_screen.dart';
 
@@ -17,6 +19,7 @@ class LearnScreen extends StatefulWidget {
 
 class _LearnScreenState extends State<LearnScreen> {
   late final Stream<List<StudyCard>> _cards = widget.ctx.learning.watchAll();
+  late final Stream<List<Lesson>> _lessons = widget.ctx.lessons.watchAll();
   late Future<int> _streak = _learning.streakDays();
 
   LearningService get _learning => widget.ctx.learning;
@@ -32,6 +35,10 @@ class _LearnScreenState extends State<LearnScreen> {
 
   void _openQuiz(String topic) => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => QuizScreen(learning: _learning, topic: topic),
+      ));
+
+  void _openCourse(String topic) => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => CourseScreen(ctx: widget.ctx, topic: topic),
       ));
 
   Future<void> _generate({String? topic}) async {
@@ -63,14 +70,16 @@ class _LearnScreenState extends State<LearnScreen> {
       context: context,
       builder: (c) => AlertDialog(
         title: Text('Delete “$topic”?'),
-        content: const Text('All its cards and review history will be removed.'),
+        content: const Text('Its course, cards and review history will be removed.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
         ],
       ),
     );
-    if (ok == true) await _learning.deleteTopic(topic);
+    if (ok != true) return;
+    await _learning.deleteTopic(topic);
+    await widget.ctx.lessons.deleteTopic(topic);
   }
 
   @override
@@ -128,6 +137,18 @@ class _LearnScreenState extends State<LearnScreen> {
                   ),
                 ),
               ),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.record_voice_over_outlined),
+                  title: const Text('Mock interviews'),
+                  subtitle: const Text('Practise by voice and get a scored report'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => InterviewsScreen(ctx: widget.ctx),
+                  )),
+                ),
+              ),
+              _courses(),
               const SizedBox(height: 16),
               if (topics.isEmpty)
                 const Padding(
@@ -150,6 +171,8 @@ class _LearnScreenState extends State<LearnScreen> {
                         switch (action) {
                           case 'review':
                             _openReview(topic: t.topic);
+                          case 'course':
+                            _openCourse(t.topic);
                           case 'quiz':
                             _openQuiz(t.topic);
                           case 'more':
@@ -160,6 +183,7 @@ class _LearnScreenState extends State<LearnScreen> {
                       },
                       itemBuilder: (_) => const [
                         PopupMenuItem(value: 'review', child: Text('Review')),
+                        PopupMenuItem(value: 'course', child: Text('Course')),
                         PopupMenuItem(value: 'quiz', child: Text('Quiz me')),
                         PopupMenuItem(value: 'more', child: Text('Add more cards')),
                         PopupMenuItem(value: 'delete', child: Text('Delete topic')),
@@ -173,6 +197,38 @@ class _LearnScreenState extends State<LearnScreen> {
       ),
     );
   }
+
+  /// Courses in progress, with the next lesson.
+  Widget _courses() => StreamBuilder<List<Lesson>>(
+        stream: _lessons,
+        builder: (context, snap) {
+          final byTopic = <String, List<Lesson>>{};
+          for (final l in snap.data ?? const <Lesson>[]) {
+            byTopic.putIfAbsent(l.topic, () => []).add(l);
+          }
+          return Column(
+            children: [
+              for (final MapEntry(key: topic, value: lessons) in byTopic.entries)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.menu_book_outlined),
+                    title: Text('Course: $topic'),
+                    subtitle: Text(switch (lessons.where((l) => l.completedAt == null).firstOrNull) {
+                      final next? => 'Lesson ${next.position} of ${lessons.length}: ${next.title}',
+                      null => 'Finished',
+                    }),
+                    onTap: () => _openCourse(topic),
+                    trailing: IconButton(
+                      tooltip: 'Delete topic',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _deleteTopic(topic),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      );
 }
 
 class _NewTopic {

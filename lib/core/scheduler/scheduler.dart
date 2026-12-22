@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../app_context.dart';
 import '../db/database.dart';
+import '../notifications/today_widget.dart';
 import 'background.dart';
 import 'job_runner.dart';
 
@@ -120,6 +121,21 @@ class Scheduler {
   Future<void> deleteJob(int id) async {
     await (db.delete(db.jobs)..where((t) => t.id.equals(id))).go();
     await (db.delete(db.jobRuns)..where((t) => t.jobId.equals(id))).go();
+    await (db.delete(db.watchStates)
+          ..where((t) => t.key.equals('page:$id') | t.key.like('price:$id:%')))
+        .go();
+    await armNext();
+  }
+
+  /// After restoring an old backup: move repeating jobs to their next time and
+  /// switch off one-off jobs whose time has passed, instead of firing them all.
+  Future<void> skipMissed() async {
+    final missed = await (db.select(db.jobs)
+          ..where((t) => t.enabled.equals(true) & t.nextRunAt.isSmallerThanValue(DateTime.now())))
+        .get();
+    for (final job in missed) {
+      await setEnabled(job, true);
+    }
     await armNext();
   }
 
@@ -127,6 +143,7 @@ class Scheduler {
 
   /// Sets one exact alarm for the earliest due job.
   Future<void> armNext() async {
+    await TodayWidget.refresh(db);
     final next = await (db.select(db.jobs)
           ..where((t) => t.enabled.equals(true) & t.nextRunAt.isNotNull())
           ..orderBy([(t) => OrderingTerm.asc(t.nextRunAt)])

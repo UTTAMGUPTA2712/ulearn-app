@@ -1,9 +1,11 @@
+import 'package:drift/drift.dart' show ComparableExpr;
 import 'package:flutter/material.dart';
 
 import '../../core/app_context.dart';
 import '../../core/db/database.dart';
 import '../../core/notifications/notifier.dart';
 import '../../core/secure/secrets.dart';
+import 'private_settings.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.ctx, required this.onReset});
@@ -76,6 +78,8 @@ class SettingsScreen extends StatelessWidget {
             subtitle: Text('Android Settings → Apps → Ulearn → Battery → Unrestricted. '
                 'Xiaomi/OnePlus/Samsung etc. need extra steps: see dontkillmyapp.com'),
           ),
+          const Divider(),
+          PrivateSettings(ctx: ctx),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.key_off_outlined),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/app_context.dart';
+import '../../core/intake/share_intake.dart';
 import '../../core/notifications/notifier.dart';
 import '../chat/chat_screen.dart';
 import '../learn/learn_screen.dart';
@@ -10,6 +11,7 @@ import '../learn/review_screen.dart';
 import '../memory/memory_screen.dart';
 import '../schedules/schedules_screen.dart';
 import '../settings/settings_screen.dart';
+import '../share/share_sheet.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.ctx, required this.onReset});
@@ -35,6 +37,7 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     _taps = Notifier.taps.listen(_openPayload);
+    WidgetsBinding.instance.addPostFrameCallback((_) => ShareIntake.listen(_openShare));
     if (!_launchHandled) {
       _launchHandled = true;
       Notifier.launchPayload().then((p) {
@@ -46,7 +49,18 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _taps?.cancel();
+    ShareIntake.stop();
     super.dispose();
+  }
+
+  void _openShare(String text) {
+    if (!mounted) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => ShareSheet(ctx: widget.ctx, text: text),
+    );
   }
 
   /// Routes a tapped notification: cards open their review, jobs open Schedules.
@@ -60,6 +74,8 @@ class _HomeShellState extends State<HomeShell> {
       ));
     } else if (payload.startsWith('job:')) {
       setState(() => _tab = _schedulesTab);
+    } else if (payload == 'chat') {
+      setState(() => _tab = 0);
     }
   }
 

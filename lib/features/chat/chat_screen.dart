@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show OrderingTerm;
@@ -6,6 +7,8 @@ import 'package:flutter/material.dart';
 import '../../core/agent/tools.dart';
 import '../../core/app_context.dart';
 import '../../core/db/database.dart';
+import '../../core/secure/secrets.dart';
+import '../../core/voice/speech.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.ctx});
@@ -19,6 +22,7 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _input = TextEditingController();
   bool _busy = false;
+  bool _speak = false;
   late final Stream<List<Message>> _messages;
 
   AppDatabase get _db => widget.ctx.db;
@@ -31,6 +35,27 @@ class _ChatScreenState extends State<ChatScreen> {
           ..limit(200))
         .watch();
     _greetIfNew();
+    Secrets.flag(Secrets.speakReplies).then((on) {
+      if (mounted) setState(() => _speak = on);
+    });
+  }
+
+  Future<void> _toggleSpeak() async {
+    setState(() => _speak = !_speak);
+    await Secrets.setFlag(Secrets.speakReplies, _speak);
+    if (!_speak) await Speech.instance.stopSpeaking();
+  }
+
+  /// Dictates into the text box, so mistakes can be fixed before sending.
+  Future<void> _dictate() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final before = _input.text.trim();
+    final ok = await Speech.instance.listen((text, _) {
+      if (mounted && !_busy) _input.text = before.isEmpty ? text : '$before $text';
+    });
+    if (!ok) {
+      messenger.showSnackBar(const SnackBar(content: Text('Speech recognition is not available on this phone')));
+    }
   }
 
   /// The setup bot's opening line on first launch.
@@ -48,10 +73,12 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _busy) return;
-    _input.clear();
     setState(() => _busy = true);
+    await Speech.instance.stopListening();
+    _input.clear();
     try {
-      await widget.ctx.agent.send(text, confirm: _confirm);
+      final reply = await widget.ctx.agent.send(text, confirm: _confirm);
+      if (_speak && mounted) unawaited(Speech.instance.speak(reply));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -68,8 +95,16 @@ class _ChatScreenState extends State<ChatScreen> {
       builder: (c) => AlertDialog(
         title: Text(tool.confirmTitle ?? 'Allow ${tool.name}?'),
         content: SingleChildScrollView(
-          child: Text(const JsonEncoder.withIndent('  ').convert(args),
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final MapEntry(:key, :value) in args.entries) ...[
+                Text(key.replaceAll('_', ' '), style: Theme.of(c).textTheme.labelMedium),
+                Text(value is String ? value : const JsonEncoder.withIndent('  ').convert(value)),
+                const SizedBox(height: 8),
+              ],
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
@@ -83,7 +118,16 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ulearn')),
+      appBar: AppBar(
+        title: const Text('Ulearn'),
+        actions: [
+          IconButton(
+            tooltip: _speak ? 'Stop reading replies aloud' : 'Read replies aloud',
+            icon: Icon(_speak ? Icons.volume_up : Icons.volume_off_outlined),
+            onPressed: _toggleSpeak,
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Expanded(
@@ -121,7 +165,14 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: Speech.instance.listening,
+                    builder: (_, on, _) => IconButton(
+                      tooltip: on ? 'Stop' : 'Speak',
+                      icon: Icon(on ? Icons.stop_circle_outlined : Icons.mic_none),
+                      onPressed: _busy ? null : (on ? Speech.instance.stopListening : _dictate),
+                    ),
+                  ),
                   IconButton.filled(
                     onPressed: _busy ? null : _send,
                     icon: const Icon(Icons.send),

@@ -4,25 +4,44 @@ publish_to: 'none'
 version: 0.1.0+1
 
 environment:
-  sdk: ^3.5.0
+  sdk: ^3.12.0
 
 dependencies:
   flutter:
     sdk: flutter
-  android_alarm_manager_plus: ^4.0.7
-  dio: ^5.8.0
-  drift: ^2.26.0
-  drift_flutter: ^0.2.4
-  flutter_local_notifications: ^19.4.0
-  flutter_secure_storage: ^9.2.4
-  workmanager: ^0.9.0
+  android_alarm_manager_plus: ^5.1.2
+  cryptography: ^2.9.0
+  dio: ^5.11.1
+  drift: ^2.36.0
+  drift_flutter: ^0.3.1
+  file_picker: ^13.6.3
+  flutter_local_notifications: ^23.2.0
+  flutter_pcm_sound: ^3.3.3
+  flutter_secure_storage: ^11.2.0
+  flutter_tts: ^4.2.5
+  google_sign_in: ^7.2.0
+  home_widget: ^0.11.0
+  local_auth: ^3.0.4
+  path: ^1.9.0
+  path_provider: ^2.1.5
+  record: ^7.2.0
+  speech_to_text: ^7.5.0
+  sqlite3: ^3.9.3
+  web_socket_channel: ^3.0.3
+  workmanager: ^0.10.10
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^5.0.0
-  build_runner: ^2.4.15
-  drift_dev: ^2.26.0
+  flutter_lints: ^6.0.0
+  build_runner: ^2.17.2
+  drift_dev: ^2.36.0
+
+# Bundle SQLite3MultipleCiphers instead of plain SQLite, so the database file is encrypted.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc
 
 flutter:
   uses-material-design: true

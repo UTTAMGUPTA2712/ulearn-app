@@ -4,12 +4,14 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
 
 import '../app_context.dart';
+import '../backup/auto_backup.dart';
 import '../db/database.dart';
 import '../learning/learning_service.dart';
 import '../llm/gemini_client.dart';
 import '../notifications/notification_actions.dart';
 import '../notifications/notifier.dart';
 import 'scheduler.dart';
+import 'watchers.dart';
 
 /// Executes one job by kind. Returns a short text stored in job_runs.output.
 class JobRunner {
@@ -42,6 +44,16 @@ class JobRunner {
         return _newsWatch(job);
       case 'card_drop':
         return _cardDrop(job);
+      case 'page_watch':
+        return Watchers(db, _need()).pageWatch(job);
+      case 'price_alert':
+        return Watchers(db, _need()).priceAlert(job);
+      case 'market_summary':
+        return Watchers(db, _need()).marketSummary(job);
+      case 'briefing':
+        return Watchers(db, _need()).briefing(job);
+      case 'backup':
+        return DriveBackup(_need()).run();
       default:
         throw StateError('Unknown job kind: ${job.kind}');
     }

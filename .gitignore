@@ -4,22 +4,42 @@
 .pub-cache/
 .pub/
 build/
+coverage/
 .flutter-plugins
 .flutter-plugins-dependencies
+*.symbols
+*.map.json
+
+# Generated code: run `dart run build_runner build` after cloning
 *.g.dart
 
-# Android
+# Android (android/.gitignore covers the rest)
 android/.gradle/
+android/.kotlin/
 android/local.properties
 android/app/debug
 android/app/profile
 android/app/release
+*.apk
+*.aab
+*.hprof
+
+# Secrets: never commit these
 *.jks
 *.keystore
 key.properties
+.env
+.env.*
+!.env.example
+client_secret*.json
+google-services.json
 
-# IDE
+# Editors and OS
 .idea/
 .vscode/
 *.iml
+*.swp
 .DS_Store
+
+# Logs
+*.log

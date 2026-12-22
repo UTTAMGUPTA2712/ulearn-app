@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import 'db_cipher.dart';
+
 part 'database.g.dart';
 
 /// Chat history shown in the Chat tab and replayed to Gemini.
@@ -39,12 +41,15 @@ class Memories extends Table {
 class Jobs extends Table {
   IntColumn get id => integer().autoIncrement()();
 
-  /// reminder | nudge | llm_task | news_watch | card_drop
+  /// reminder | nudge | llm_task | news_watch | card_drop | page_watch |
+  /// market_summary | price_alert | briefing | backup
   TextColumn get kind => text()();
   TextColumn get title => text()();
 
   /// reminder/nudge: notification text. llm_task: the prompt.
   /// news_watch: JSON {"queries": [...], "threshold": 7}. card_drop: topic.
+  /// page_watch: JSON {"url", "instruction"}. market_summary/briefing: focus text.
+  /// price_alert: JSON {"alerts": [{"symbol", "above"?, "below"?}]}. backup: unused.
   TextColumn get payload => text()();
   IntColumn get atMinuteOfDay => integer().nullable()();
 
@@ -125,8 +130,65 @@ class CardReviews extends Table {
   DateTimeColumn get reviewedAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+/// One step of a topic's syllabus. [content] is written by Gemini on first open.
+@DataClassName('Lesson')
+class Lessons extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get topic => text()();
+  IntColumn get position => integer()();
+  TextColumn get title => text()();
+  TextColumn get summary => text()();
+  TextColumn get content => text().nullable()();
+  DateTimeColumn get completedAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// What a watcher saw last time (page text, which side of a price limit, ...).
+@DataClassName('WatchState')
+class WatchStates extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
+@DataClassName('Interview')
+class Interviews extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get role => text()();
+  TextColumn get level => text()();
+
+  /// behavioral | technical | system_design | hr
+  TextColumn get mode => text()();
+  TextColumn get company => text().withDefault(const Constant(''))();
+  TextColumn get jobDescription => text().withDefault(const Constant(''))();
+  TextColumn get resume => text().withDefault(const Constant(''))();
+  IntColumn get minutes => integer().withDefault(const Constant(20))();
+  BoolColumn get pressure => boolean().withDefault(const Constant(false))();
+
+  /// JSON report, null until the interview is finished and scored.
+  TextColumn get report => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+@DataClassName('InterviewTurn')
+class InterviewTurns extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get interviewId => integer()();
+
+  /// 'user' or 'model'.
+  TextColumn get role => text()();
+  TextColumn get content => text()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 @DriftDatabase(
-  tables: [Messages, Memories, Jobs, JobRuns, LlmUsage, SeenItems, StudyCards, CardReviews],
+  tables: [
+    Messages, Memories, Jobs, JobRuns, LlmUsage, SeenItems, StudyCards, CardReviews, //
+    Lessons, WatchStates, Interviews, InterviewTurns,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
@@ -136,7 +198,7 @@ class AppDatabase extends _$AppDatabase {
   static final AppDatabase instance = AppDatabase();
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -146,11 +208,35 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(studyCards, studyCards.lastReviewAt);
             await m.createTable(cardReviews);
           }
+          if (from < 3) {
+            await m.createTable(lessons);
+            await m.createTable(watchStates);
+            await m.createTable(interviews);
+            await m.createTable(interviewTurns);
+          }
         },
       );
 
-  static QueryExecutor _open() => driftDatabase(
-        name: 'ulearn',
-        native: const DriftNativeOptions(shareAcrossIsolates: true),
-      );
+  Future<String?> watchState(String key) async =>
+      (await (select(watchStates)..where((t) => t.key.equals(key))).getSingleOrNull())?.value;
+
+  Future<void> setWatchState(String key, String value) =>
+      into(watchStates).insertOnConflictUpdate(WatchStatesCompanion.insert(
+        key: key,
+        value: value,
+        updatedAt: Value(DateTime.now()),
+      ));
+
+  /// The file is encrypted, so the key must be read before it can be opened.
+  static QueryExecutor _open() => LazyDatabase(() async {
+        final file = await DbCipher.prepare();
+        return driftDatabase(
+          name: 'ulearn',
+          native: DriftNativeOptions(
+            shareAcrossIsolates: true,
+            databasePath: () async => file.path,
+            setup: DbCipher.unlock(file.key),
+          ),
+        );
+      });
 }

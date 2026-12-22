@@ -1,6 +1,9 @@
 import 'agent/agent.dart';
 import 'db/database.dart';
+import 'google/google_services.dart';
+import 'interview/interview_service.dart';
 import 'learning/learning_service.dart';
+import 'learning/lesson_service.dart';
 import 'llm/gemini_client.dart';
 import 'memory/memory_service.dart';
 import 'scheduler/scheduler.dart';
@@ -17,6 +20,9 @@ class AppContext {
   late final MemoryService memory = MemoryService(db, gemini, settings);
   late final Scheduler scheduler = Scheduler(db);
   late final LearningService learning = LearningService(db, this);
+  late final LessonService lessons = LessonService(this);
+  late final InterviewService interviews = InterviewService(this);
+  late final GoogleServices google = GoogleServices();
   late final Agent agent = Agent(this);
 
   /// Returns null until the user has saved an API key.

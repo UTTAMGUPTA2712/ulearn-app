@@ -29,7 +29,7 @@ class Notifier {
   static Future<void> init() async {
     if (_ready) return;
     await _plugin.initialize(
-      const InitializationSettings(
+      settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       ),
       onDidReceiveNotificationResponse: _onResponse,
@@ -74,10 +74,10 @@ class Notifier {
   }) async {
     await init();
     await _plugin.show(
-      id & 0x7fffffff,
-      title,
-      body,
-      NotificationDetails(
+      id: id & 0x7fffffff,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           _channelId,
           _channelName,
