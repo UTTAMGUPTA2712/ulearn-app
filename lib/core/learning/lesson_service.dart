@@ -5,6 +5,8 @@ import 'package:drift/drift.dart';
 import '../app_context.dart';
 import '../db/database.dart';
 import '../llm/gemini_client.dart';
+import 'lesson_content.dart';
+import 'teaching_style.dart';
 
 /// A syllabus per topic. The outline is made once; each lesson's text is
 /// written the first time it is opened, then kept.
@@ -36,7 +38,8 @@ class LessonService {
       model: ctx.settings.chatModel,
       purpose: 'syllabus',
       system: 'You design short courses read on a phone. Each lesson takes 5-10 minutes, teaches one '
-          'thing and builds on the ones before it. Tailor to the learner.\nAbout the learner:\n$profile',
+          'thing and builds on the ones before it. Give lessons titles that make one curious, such as a question '
+          'or a problem to solve, but still say what they are about. Tailor to the learner.\nAbout the learner:\n$profile',
       contents: [GeminiClient.userText('Topic: $name\nLevel: $level\nNumber of lessons: $count')],
       responseSchema: _syllabusSchema,
     );
@@ -67,16 +70,21 @@ class LessonService {
     final result = await ctx.gemini.generate(
       model: ctx.settings.chatModel,
       purpose: 'lesson',
-      system: 'You are an expert teacher. Write one lesson of 400-700 words as plain text for a phone: '
-          'short paragraphs, no Markdown symbols. Start with why it matters, explain with a concrete '
-          'example, name a common mistake, and end with one question to think about.\n'
+      system: 'You are an expert teacher. Write one lesson for a phone as 4-6 steps of 40-100 words each. '
+          '$teachingStyle '
+          'Step 1 is the hook. Most steps end with a "question" the learner guesses at before going on: 2-4 '
+          'short "options", one correct, the others what people really tend to think, and a "reveal" that '
+          'explains why in 1-3 sentences. The text must not give the answer away. Cover one common mistake. '
+          'The last step has no question: say the idea in one line and give one thing to try today. '
+          'Plain text, no Markdown, except that code goes in ``` blocks.\n'
           'About the learner:\n$profile',
       contents: [
         GeminiClient.userText('Course: ${lesson.topic}\nOutline:\n$outline\n\n'
             'Write lesson ${lesson.position}: ${lesson.title}'),
       ],
+      responseSchema: LessonContent.schema,
     );
-    if (result.text.isEmpty) throw GeminiException('The lesson came back empty, try again');
+    if (result.text.isEmpty || LessonContent.parse(result.text).steps.isEmpty) throw GeminiException('The lesson came back empty, try again');
     await (_db.update(_db.lessons)..where((t) => t.id.equals(lesson.id)))
         .write(LessonsCompanion(content: Value(result.text)));
     return result.text;
@@ -85,7 +93,7 @@ class LessonService {
   /// Marks a lesson done and, optionally, makes review cards from it.
   Future<int> complete(Lesson lesson, {bool makeCards = true}) async {
     final cards = makeCards
-        ? await ctx.learning.cardsFromText(lesson.topic, await content(lesson), count: 5)
+        ? await ctx.learning.cardsFromText(lesson.topic, LessonContent.parse(await content(lesson)).plainText, count: 5)
         : 0;
     await (_db.update(_db.lessons)..where((t) => t.id.equals(lesson.id)))
         .write(LessonsCompanion(completedAt: Value(DateTime.now())));

@@ -4,6 +4,8 @@ import '../../core/app_context.dart';
 import '../../core/db/database.dart';
 import '../../core/intake/share_intake.dart';
 import '../../core/llm/gemini_client.dart';
+import '../../core/suggestions.dart';
+import '../common/pick_field.dart';
 
 /// What to do with something shared from another app: summary and flashcards.
 class ShareSheet extends StatefulWidget {
@@ -18,11 +20,20 @@ class ShareSheet extends StatefulWidget {
 
 class _ShareSheetState extends State<ShareSheet> {
   final _topic = TextEditingController(text: 'Saved reading');
+  List<String> _topics = const [];
   bool _busy = false;
   String? _summary;
   String? _status;
 
   AppContext get _ctx => widget.ctx;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctx.learning.topicNames().then((t) {
+      if (mounted) setState(() => _topics = t);
+    });
+  }
 
   @override
   void dispose() {
@@ -79,9 +90,10 @@ class _ShareSheetState extends State<ShareSheet> {
             const SizedBox(height: 8),
             Text(widget.text, maxLines: 3, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 12),
-            TextField(
+            PickField(
               controller: _topic,
-              decoration: const InputDecoration(labelText: 'Flashcard topic', border: OutlineInputBorder()),
+              options: ['Saved reading', ..._topics, ...learningTopics],
+              label: 'Flashcard topic',
             ),
             const SizedBox(height: 12),
             if (_busy) const LinearProgressIndicator(),

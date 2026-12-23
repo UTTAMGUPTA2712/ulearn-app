@@ -3,7 +3,10 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ulearn_app/core/agent/agent.dart';
+import 'package:ulearn_app/core/agent/chat_history.dart';
 import 'package:ulearn_app/core/app_context.dart';
 import 'package:ulearn_app/core/db/database.dart';
 import 'package:ulearn_app/core/interview/drill_service.dart';
@@ -11,6 +14,7 @@ import 'package:ulearn_app/core/interview/interview_service.dart';
 import 'package:ulearn_app/core/learning/deck.dart';
 import 'package:ulearn_app/core/learning/fsrs.dart';
 import 'package:ulearn_app/core/learning/learning_service.dart';
+import 'package:ulearn_app/core/learning/lesson_content.dart';
 import 'package:ulearn_app/core/llm/gemini_client.dart';
 import 'package:ulearn_app/core/secure/secrets.dart';
 import 'package:ulearn_app/core/voice/speech.dart';
@@ -21,6 +25,7 @@ class _Gemini extends GeminiClient {
 
   final Map<String, Object> replies;
   final systems = <String, String>{};
+  final requests = <String, List<String>>{};
 
   @override
   Future<GeminiResult> generate({
@@ -33,6 +38,8 @@ class _Gemini extends GeminiClient {
     String purpose = 'chat',
   }) async {
     systems[purpose] = system ?? '';
+    (requests[purpose] ??= []).add(jsonEncode(contents));
+    if (replies[purpose] == null) throw GeminiException('no reply for $purpose');
     return GeminiResult(content: const {}, text: jsonEncode(replies[purpose]), calls: const [], sources: const []);
   }
 
@@ -55,7 +62,7 @@ void main() {
   });
   tearDown(() => db.close());
 
-  AppContext context(_Gemini g) => AppContext.withClient(db, g, const ModelSettings(chatModel: 'a', fastModel: 'b'));
+  AppContext context(_Gemini g) => AppContext.withClient(db, g, ModelSettings(chatModel: 'a', fastModel: 'b'));
 
   group('decks', () {
     test('a new deck is added, code keeps its indentation', () async {
@@ -229,6 +236,86 @@ void main() {
       await expectLater(ctx.drills.grade(drill, ['', '', '', '']), throwsA(isA<GeminiException>()));
       expect(await db.select(db.studyCards).get(), isEmpty);
     });
+  });
+
+  test('the assistant knows itself, its state and the user', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final ctx = context(_Gemini({}));
+    await ctx.memory.remember('profile', 'User is called Sam');
+    expect(Agent.instructions, stringContainsInOrder(['ABOUT YOU', 'code drills', "can't do"]));
+    var prompt = await ctx.agent.context('who am I?');
+    expect(prompt, stringContainsInOrder(['WHO THE USER IS', 'User is called Sam']));
+    expect(prompt, contains('Models: a for chat, b for background'));
+    expect(prompt, contains('Google account: not connected'));
+
+    // Reads the current values, not those from when the app opened.
+    FlutterSecureStorage.setMockInitialValues({'google_connected': 'true'});
+    ctx.settings.chatModel = 'new-model';
+    prompt = await ctx.agent.context('what can you do?');
+    expect(prompt, contains('new-model for chat'));
+    expect(prompt, contains('Google account: connected'));
+  });
+
+  group('chat requests', () {
+    setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+    Future<void> chat(int from, int to) async {
+      for (var i = from; i <= to; i++) {
+        await db.into(db.messages).insert(
+            MessagesCompanion.insert(role: i.isOdd ? 'user' : 'model', content: 'message $i.'));
+      }
+    }
+
+    test('each request starts like the one before, so it can be cached', () async {
+      final g = _Gemini({'chat': 'ok'});
+      final ctx = context(g);
+      await chat(1, 30);
+      Future<bool> no(_, _) async => false;
+      await ctx.agent.send('first question', confirm: no);
+      final system = g.systems['chat'];
+      await ctx.agent.send('second question', confirm: no);
+      final [a, b] = g.requests['chat']!;
+      expect(g.systems['chat'], system);
+      expect(b, startsWith(a.substring(0, a.indexOf('[APP CONTEXT]') - 12)));
+      expect(a, contains('first question'));
+      expect('[APP CONTEXT]'.allMatches(b), hasLength(1)); // old context is not kept
+      expect(b.indexOf('second question'), lessThan(b.indexOf('[APP CONTEXT]')));
+    });
+
+    test('old messages are folded into a rolling summary', () async {
+      final g = _Gemini({'chat_summary': 'they talked'});
+      final history = ChatHistory(context(g));
+      await chat(1, ChatHistory.compactAbove);
+      await history.compact();
+      expect(g.requests, isEmpty);
+
+      await chat(41, 42);
+      await history.compact();
+      var sent = jsonEncode(await history.contents());
+      expect(sent, allOf(contains('they talked'), contains('message 27.'), isNot(contains('message 26.'))));
+      expect(await db.select(db.messages).get(), hasLength(42)); // the chat itself is untouched
+
+      await chat(43, 70);
+      await history.compact();
+      expect(g.requests['chat_summary']!.last, allOf(contains('they talked'), contains('message 27.')));
+      sent = jsonEncode(await history.contents());
+      expect(sent, allOf(contains('message 55.'), isNot(contains('message 54.'))));
+    });
+
+    test('a failed summary loses nothing', () async {
+      final history = ChatHistory(context(_Gemini({})));
+      await chat(1, 50);
+      await history.compact();
+      expect(jsonEncode(await history.contents()), contains('message 1.'));
+    });
+  });
+
+  test('lessons: old plain text still opens, bad questions are dropped', () {
+    expect(LessonContent.parse('Old lesson').steps.single.text, 'Old lesson');
+    final c = LessonContent.parse('{"steps":[{"text":"a","question":"q","options":["x","y"],"answer_index":5},'
+        '{"text":"b","question":"q2","options":["x","y"],"answer_index":0,"reveal":"r"},{"text":" "}]}');
+    expect([for (final s in c.steps) s.guess == null], [true, false]);
+    expect(c.plainText, 'a\n\nb\n\nq2\nx. r');
   });
 
   test('code blocks are not read aloud', () {

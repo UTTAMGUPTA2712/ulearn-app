@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'core/app_context.dart';
 import 'core/db/database.dart';
+import 'features/common/theme.dart';
 import 'features/home/home_shell.dart';
 import 'features/lock/app_lock.dart';
 import 'features/setup/setup_screen.dart';
@@ -14,12 +17,8 @@ class UlearnApp extends StatelessWidget {
     return MaterialApp(
       title: 'Ulearn',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
-      darkTheme: ThemeData(
-        colorSchemeSeed: Colors.teal,
-        brightness: Brightness.dark,
-        useMaterial3: true,
-      ),
+      theme: lightTheme,
+      darkTheme: darkTheme,
       // Above the navigator, so the lock also covers open pages and dialogs.
       builder: (_, child) => AppLock(child: child!),
       home: const RootGate(),
@@ -44,7 +43,13 @@ class _RootGateState extends State<RootGate> {
     _ctx = _load();
   }
 
-  Future<AppContext?> _load() async {
+  /// Shows an error instead of loading for ever.
+  Future<AppContext?> _load() => _open().timeout(
+        const Duration(seconds: 30),
+        onTimeout: () => throw TimeoutException('Opening took too long. Close the app fully and open it again.'),
+      );
+
+  Future<AppContext?> _open() async {
     final ctx = await AppContext.create(AppDatabase.instance);
     // Re-arm on every launch in case the alarm was lost (force-stop, update).
     await ctx?.scheduler.armNext();

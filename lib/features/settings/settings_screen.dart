@@ -5,6 +5,7 @@ import '../../core/app_context.dart';
 import '../../core/db/database.dart';
 import '../../core/notifications/notifier.dart';
 import '../../core/secure/secrets.dart';
+import '../setup/setup_screen.dart';
 import 'private_settings.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -13,17 +14,18 @@ class SettingsScreen extends StatelessWidget {
   final AppContext ctx;
   final VoidCallback onReset;
 
-  Future<(int, int, int)> _usageToday() async {
+  Future<(int, int, int, int)> _usageToday() async {
     final start = DateTime.now().copyWith(hour: 0, minute: 0, second: 0, millisecond: 0, microsecond: 0);
     final rows = await (ctx.db.select(ctx.db.llmUsage)
           ..where((t) => t.createdAt.isBiggerOrEqualValue(start)))
         .get();
-    var prompt = 0, output = 0;
+    var prompt = 0, cached = 0, output = 0;
     for (final UsageRecord r in rows) {
       prompt += r.promptTokens;
+      cached += r.cachedTokens;
       output += r.outputTokens;
     }
-    return (rows.length, prompt, output);
+    return (rows.length, prompt, cached, output);
   }
 
   @override
@@ -32,17 +34,21 @@ class SettingsScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         children: [
-          ListTile(
-            leading: const Icon(Icons.chat_outlined),
-            title: const Text('Chat model'),
-            subtitle: Text(ctx.settings.chatModel),
+          _ModelTile(
+            ctx: ctx,
+            icon: Icons.chat_outlined,
+            title: 'Chat model',
+            get: (s) => s.chatModel,
+            set: (s, m) => s.chatModel = m,
           ),
-          ListTile(
-            leading: const Icon(Icons.bolt_outlined),
-            title: const Text('Fast model'),
-            subtitle: Text(ctx.settings.fastModel),
+          _ModelTile(
+            ctx: ctx,
+            icon: Icons.bolt_outlined,
+            title: 'Fast model',
+            get: (s) => s.fastModel,
+            set: (s, m) => s.fastModel = m,
           ),
-          FutureBuilder<(int, int, int)>(
+          FutureBuilder<(int, int, int, int)>(
             future: _usageToday(),
             builder: (_, snap) {
               final u = snap.data;
@@ -51,7 +57,7 @@ class SettingsScreen extends StatelessWidget {
                 title: const Text('Usage today'),
                 subtitle: Text(u == null
                     ? '…'
-                    : '${u.$1} calls · ${u.$2} input tokens · ${u.$3} output tokens'),
+                    : '${u.$1} calls · ${u.$2} input tokens (${u.$3} from cache) · ${u.$4} output tokens'),
               );
             },
           ),
@@ -83,15 +89,91 @@ class SettingsScreen extends StatelessWidget {
           const Divider(),
           ListTile(
             leading: const Icon(Icons.key_off_outlined),
-            title: const Text('Change API key / models'),
-            subtitle: const Text('Your memory and schedules are kept'),
-            onTap: () async {
-              await Secrets.clearApiKey();
-              onReset();
-            },
+            title: const Text('Change API key'),
+            subtitle: const Text('The old key is kept until you save a new one'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (page) => SetupScreen(
+                current: ctx.settings,
+                onDone: () {
+                  Navigator.of(page).pop();
+                  onReset();
+                },
+              ),
+            )),
           ),
         ],
       ),
     );
   }
+}
+
+/// Shows the model in use; tap to pick another one your key offers.
+class _ModelTile extends StatefulWidget {
+  const _ModelTile({
+    required this.ctx,
+    required this.icon,
+    required this.title,
+    required this.get,
+    required this.set,
+  });
+
+  final AppContext ctx;
+  final IconData icon;
+  final String title;
+  final String Function(ModelSettings) get;
+  final void Function(ModelSettings, String) set;
+
+  @override
+  State<_ModelTile> createState() => _ModelTileState();
+}
+
+class _ModelTileState extends State<_ModelTile> {
+  bool _busy = false;
+
+  Future<void> _change() async {
+    final settings = widget.ctx.settings;
+    final before = widget.get(settings);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      final models = await widget.ctx.gemini.listTextModels();
+      if (!mounted) return;
+      setState(() => _busy = false);
+      final picked = await showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheet) => SafeArea(
+          child: ListView(
+            children: [
+              for (final m in models)
+                ListTile(
+                  title: Text(m),
+                  trailing: m == before ? const Icon(Icons.check) : null,
+                  onTap: () => Navigator.pop(sheet, m),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (picked == null || picked == before) return;
+      widget.set(settings, picked);
+      await Secrets.saveModels(settings);
+    } catch (e) {
+      widget.set(settings, before);
+      messenger.showSnackBar(SnackBar(content: Text('Model not changed. $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        leading: Icon(widget.icon),
+        title: Text(widget.title),
+        subtitle: Text(widget.get(widget.ctx.settings)),
+        trailing: _busy
+            ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.chevron_right),
+        onTap: _busy ? null : _change,
+      );
 }

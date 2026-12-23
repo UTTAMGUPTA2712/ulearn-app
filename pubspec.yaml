@@ -45,3 +45,25 @@ hooks:
 
 flutter:
   uses-material-design: true
+  # Open Font License, texts next to the files.
+  assets:
+    - assets/fonts/Gabarito-OFL.txt
+    - assets/fonts/Atkinson-OFL.txt
+    - assets/fonts/AtkinsonMono-OFL.txt
+  fonts:
+    - family: Gabarito
+      fonts:
+        - asset: assets/fonts/Gabarito-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Gabarito-Bold.ttf
+          weight: 700
+    - family: Atkinson
+      fonts:
+        - asset: assets/fonts/Atkinson-Regular.ttf
+        - asset: assets/fonts/Atkinson-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Atkinson-Bold.ttf
+          weight: 700
+    - family: AtkinsonMono
+      fonts:
+        - asset: assets/fonts/AtkinsonMono-Regular.ttf

@@ -44,7 +44,8 @@ class GeminiResult {
 }
 
 typedef UsageLogger = Future<void> Function(
-    String model, String purpose, int promptTokens, int outputTokens);
+    String model, String purpose, int promptTokens, int outputTokens,
+    {int cached});
 
 /// Thin REST client for the Gemini Developer API using the user's own key.
 /// Docs: https://ai.google.dev/api
@@ -83,6 +84,12 @@ class GeminiClient {
 
   /// Validates the key and returns models that support generateContent.
   Future<List<String>> listModels() => _modelsFor('generateContent');
+
+  static const _notText = ['tts', 'image', 'embedding', 'audio', 'live', 'aqa', 'imagen', 'veo', 'learnlm'];
+
+  /// Models to choose from for chat and background work, newer versions first.
+  Future<List<String>> listTextModels() async =>
+      (await listModels()).where((m) => !_notText.any(m.contains)).toList()..sort((a, b) => b.compareTo(a));
 
   /// The best voice-conversation model this key can use, or null.
   Future<String?> liveModel() async => pickLiveModel(await _modelsFor('bidiGenerateContent'));
@@ -182,7 +189,8 @@ class GeminiClient {
       final output = ((usage['candidatesTokenCount'] as num?)?.toInt() ?? 0) +
           ((usage['thoughtsTokenCount'] as num?)?.toInt() ?? 0);
       try {
-        await onUsage!(model, purpose, prompt, output);
+        await onUsage!(model, purpose, prompt, output,
+            cached: (usage['cachedContentTokenCount'] as num?)?.toInt() ?? 0);
       } catch (e) {
         debugPrint('usage log failed: $e');
       }

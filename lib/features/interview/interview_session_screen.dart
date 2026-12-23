@@ -9,6 +9,8 @@ import '../../core/voice/live_session.dart';
 import '../../core/voice/speech.dart';
 import '../common/code_text.dart';
 import 'interview_screens.dart';
+import '../common/theme.dart';
+import '../common/tide.dart';
 
 /// One interview: live voice with Gemini, or turn by turn using the phone's own
 /// speech recognition or the keyboard.
@@ -174,19 +176,20 @@ class _InterviewSessionScreenState extends State<InterviewSessionScreen> {
     final left = Duration(minutes: _interview.minutes) - _clock.elapsed;
     final seconds = left.inSeconds.abs();
     final clock = '${left.isNegative ? '+' : ''}${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_interview.role),
-        actions: [
+    return ImmersiveScaffold(
+      world: Palette.world(_interview.role),
+      // Fills up as the time runs out.
+      level: _clock.elapsed.inSeconds / (_interview.minutes * 60),
+      title: _interview.role,
+      actions: [
           if (_running)
             Center(
               child: Text(clock,
-                  style: TextStyle(color: left.isNegative ? Theme.of(context).colorScheme.error : null)),
+                  style: TextStyle(fontSize: 17, color: left.isNegative ? Palette.errorText : Colors.white)),
             ),
-          TextButton(onPressed: _busy ? null : _finish, child: const Text('Finish')),
+          TextButton(onPressed: _busy ? null : _finish, child: const Text('Finish', style: TextStyle(color: Palette.accentText))),
         ],
-      ),
-      body: SafeArea(
+      builder: (context) => SafeArea(
         child: Column(
           children: [
             Expanded(child: _transcript()),

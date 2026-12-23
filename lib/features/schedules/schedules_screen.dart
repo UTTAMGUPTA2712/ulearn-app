@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_context.dart';
 import '../../core/db/database.dart';
 import '../../core/scheduler/scheduler.dart';
+import 'new_schedule_screen.dart';
 
 class SchedulesScreen extends StatelessWidget {
   const SchedulesScreen({super.key, required this.ctx});
@@ -21,6 +22,19 @@ class SchedulesScreen extends StatelessWidget {
     'price_alert': Icons.price_change_outlined,
     'briefing': Icons.wb_sunny_outlined,
     'backup': Icons.cloud_upload_outlined,
+  };
+
+  static const _names = {
+    'reminder': 'Reminder',
+    'nudge': 'Reminder',
+    'llm_task': 'AI update',
+    'news_watch': 'Stock news',
+    'card_drop': 'Flashcards and facts',
+    'page_watch': 'Web page watch',
+    'market_summary': 'Market summary',
+    'price_alert': 'Price alert',
+    'briefing': 'Briefing',
+    'backup': 'Backup',
   };
 
   @override
@@ -44,6 +58,14 @@ class SchedulesScreen extends StatelessWidget {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: null,
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => NewScheduleScreen(ctx: ctx),
+        )),
+        icon: const Icon(Icons.add),
+        label: const Text('New schedule'),
+      ),
       body: StreamBuilder<List<Job>>(
         stream: (db.select(db.jobs)
               ..where((t) => t.kind.equals(Scheduler.snoozeKind).not())
@@ -56,7 +78,7 @@ class SchedulesScreen extends StatelessWidget {
               child: Padding(
                 padding: EdgeInsets.all(32),
                 child: Text(
-                  'No schedules yet.\n\nAsk in Chat, for example:\n'
+                  'No schedules yet.\n\nTap “New schedule” to pick one, or ask in Chat, for example:\n'
                   '“Remind me to walk every 2 hours between 10:00 and 18:00 on weekdays”\n'
                   '“Watch news on my stocks every 30 min from 9:15 to 15:30”\n'
                   '“Send me a quick fact about astronomy every day at 8pm”',
@@ -65,16 +87,17 @@ class SchedulesScreen extends StatelessWidget {
               ),
             );
           }
-          return ListView.separated(
+          return ListView.builder(
+            padding: const EdgeInsets.only(bottom: 96),
             itemCount: jobs.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, i) {
               final job = jobs[i];
               return ListTile(
+                contentPadding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
                 leading: Icon(_icons[job.kind] ?? Icons.event),
                 title: Text(job.title),
-                subtitle: Text('${job.kind} · ${Scheduler.describe(job)}\n'
-                    'next: ${job.enabled && job.nextRunAt != null ? _fmt(job.nextRunAt!) : '—'}'),
+                subtitle: Text('${_names[job.kind] ?? job.kind}, ${Scheduler.describe(job)}\n'
+                    '${job.enabled && job.nextRunAt != null ? 'Next: ${_friendly(context, job.nextRunAt!)}' : 'Off'}'),
                 isThreeLine: true,
                 onTap: () => _showRuns(context, job),
                 trailing: Row(
@@ -138,6 +161,17 @@ class SchedulesScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// "today 18:30", "tomorrow 08:00" or "Fri, Dec 25 08:00".
+  static String _friendly(BuildContext context, DateTime t) {
+    final days = DateUtils.dateOnly(t).difference(DateUtils.dateOnly(DateTime.now())).inHours / 24;
+    final day = switch (days.round()) {
+      0 => 'today',
+      1 => 'tomorrow',
+      _ => MaterialLocalizations.of(context).formatMediumDate(t),
+    };
+    return '$day ${_pad(t.hour)}:${_pad(t.minute)}';
   }
 
   static String _fmt(DateTime t) =>

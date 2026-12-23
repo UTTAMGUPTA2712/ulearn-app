@@ -67,6 +67,7 @@ void main() {
     raw
       ..execute('ALTER TABLE study_cards DROP COLUMN code')
       ..execute('ALTER TABLE study_cards DROP COLUMN deck_key')
+      ..execute('ALTER TABLE llm_usage DROP COLUMN cached_tokens')
       ..userVersion = 2
       ..close();
 
@@ -92,6 +93,7 @@ void main() {
     sqlite3.open(file.path)
       ..execute('ALTER TABLE study_cards DROP COLUMN code')
       ..execute('ALTER TABLE study_cards DROP COLUMN deck_key')
+      ..execute('ALTER TABLE llm_usage DROP COLUMN cached_tokens')
       ..userVersion = 3
       ..close();
 
@@ -99,6 +101,22 @@ void main() {
     final card = await db.select(db.studyCards).getSingle();
     expect((card.front, card.stability, card.reps, card.code, card.deckKey), ('f', 3.25, 2, null, null));
     expect((await db.select(db.cardReviews).getSingle()).cardId, id);
+    await db.close();
+  });
+
+  test('version 4 databases keep their usage log', () async {
+    final file = File('${dir.path}/v4.sqlite');
+    final old = AppDatabase(NativeDatabase(file));
+    await old.into(old.llmUsage).insert(
+        LlmUsageCompanion.insert(model: 'm', purpose: 'chat', promptTokens: 7, outputTokens: 2));
+    await old.close();
+    sqlite3.open(file.path)
+      ..execute('ALTER TABLE llm_usage DROP COLUMN cached_tokens')
+      ..userVersion = 4
+      ..close();
+    final db = AppDatabase(NativeDatabase(file));
+    final row = await db.select(db.llmUsage).getSingle();
+    expect((row.promptTokens, row.cachedTokens), (7, 0));
     await db.close();
   });
 

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 
 import '../../core/secure/secrets.dart';
+import '../common/theme.dart';
+import '../common/tide.dart';
 
 /// Hides the app behind fingerprint, face or the phone's PIN when enabled.
 class AppLock extends StatefulWidget {
@@ -34,6 +36,7 @@ class _AppLockState extends State<AppLock> with WidgetsBindingObserver {
 
   bool _locked = true;
   bool _asking = false;
+  String? _error;
   DateTime? _hiddenAt;
 
   @override
@@ -71,9 +74,22 @@ class _AppLockState extends State<AppLock> with WidgetsBindingObserver {
   Future<void> _unlock() async {
     if (_asking) return;
     _asking = true;
-    final ok = !await Secrets.flag(Secrets.appLock) || await AppLock.authenticate();
-    _asking = false;
-    if (ok && mounted) setState(() => _locked = false);
+    var ok = false;
+    String? error;
+    try {
+      final on = await Secrets.flag(Secrets.appLock).timeout(const Duration(seconds: 10));
+      ok = !on || await AppLock.authenticate();
+    } catch (e) {
+      // Stay locked: without the setting we can't tell if the lock is on.
+      error = '$e';
+    } finally {
+      _asking = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      _locked = !ok;
+      _error = error;
+    });
   }
 
   @override
@@ -87,12 +103,34 @@ class _AppLockState extends State<AppLock> with WidgetsBindingObserver {
         ),
         if (_locked)
           Positioned.fill(
-            child: Material(
-              child: Center(
-                child: FilledButton.icon(
-                  onPressed: _unlock,
-                  icon: const Icon(Icons.lock_open),
-                  label: const Text('Unlock'),
+            child: ImmersiveScaffold(
+              world: Palette.worlds.first,
+              level: 0.4,
+              builder: (_) => Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_error != null) ...[
+                        Text(
+                          'Ulearn can\'t read this phone\'s secure storage.\n\n'
+                          'Try again, or restart the phone. If it keeps happening, the saved key is damaged: '
+                          'clear the app\'s storage in Android Settings → Apps → Ulearn → Storage, set it up '
+                          'again and restore a backup. Clearing erases everything in the app.\n\n$_error',
+                          textAlign: TextAlign.center,
+                          maxLines: 20,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      FilledButton.icon(
+                        onPressed: _unlock,
+                        icon: const Icon(Icons.lock_open),
+                        label: Text(_error == null ? 'Unlock' : 'Try again'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

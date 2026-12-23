@@ -4,8 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_context.dart';
 import '../../core/interview/drill_service.dart';
+import '../../core/suggestions.dart';
 import '../common/code_text.dart';
 import '../common/dictation_field.dart';
+import '../common/pick_field.dart';
+import '../common/theme.dart';
+import '../common/tide.dart';
 
 /// A short round: pick a topic, answer questions on one snippet, see the score.
 class DrillScreen extends StatefulWidget {
@@ -86,28 +90,29 @@ class _DrillScreenState extends State<DrillScreen> {
   Widget build(BuildContext context) {
     final left = const Duration(minutes: DrillService.minutes) - _clock.elapsed;
     final s = left.inSeconds.abs();
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Code drill'),
-        actions: [
+    final drill = _drill;
+    return ImmersiveScaffold(
+      world: drill == null ? Palette.worlds.first : Palette.world(drill.topic),
+      level: _result != null ? 1 : drill == null ? 0 : _at / drill.questions.length,
+      title: 'Code drill',
+      actions: [
           if (_drill != null && _result == null)
             Padding(
-              padding: const EdgeInsets.only(right: 16),
+              padding: const EdgeInsets.only(right: 20),
               child: Text(
                 '${left.isNegative ? '+' : ''}${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}',
-                style: TextStyle(color: left.isNegative ? Theme.of(context).colorScheme.error : null),
+                style: TextStyle(fontSize: 17, color: left.isNegative ? Palette.errorText : Colors.white),
               ),
             ),
-        ],
-      ),
-      body: SafeArea(
+      ],
+      builder: (context) => SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
             if (_result != null)
-              ..._report(_result!)
+              ..._report(context, _result!)
             else if (_drill != null)
-              ..._question(_drill!)
+              ..._question(context, _drill!)
             else
               ..._setup(),
             if (_error != null)
@@ -130,10 +135,7 @@ class _DrillScreenState extends State<DrillScreen> {
         const Text('One snippet, 4 or 5 questions, about ${DrillService.minutes} minutes. '
             'You get the score and correct answers at the end, and weak answers become cards.'),
         const SizedBox(height: 16),
-        TextField(
-          controller: _topic,
-          decoration: const InputDecoration(labelText: 'Topic', border: OutlineInputBorder()),
-        ),
+        PickField(controller: _topic, options: const [...drillTopics, ...codeTopics], label: 'Topic'),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -147,14 +149,14 @@ class _DrillScreenState extends State<DrillScreen> {
       ];
 
   // One question at a time: later ones can give away earlier answers.
-  List<Widget> _question(Drill drill) {
+  List<Widget> _question(BuildContext context, Drill drill) {
     final last = _at == drill.questions.length - 1;
     return [
       CodeBlock(drill.code),
       const SizedBox(height: 16),
       Text('Question ${_at + 1} of ${drill.questions.length}', style: Theme.of(context).textTheme.labelLarge),
       const SizedBox(height: 4),
-      FencedText(drill.questions[_at], style: Theme.of(context).textTheme.titleMedium),
+      FencedText(drill.questions[_at], style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 12),
       DictationField(key: ValueKey(_at), controller: _answers[_at], label: 'Your answer', enabled: !_busy),
       const SizedBox(height: 16),
@@ -167,7 +169,7 @@ class _DrillScreenState extends State<DrillScreen> {
     ];
   }
 
-  List<Widget> _report(DrillResult result) {
+  List<Widget> _report(BuildContext context, DrillResult result) {
     final text = Theme.of(context).textTheme;
     return [
       Text('${result.score} / 10', style: text.displayMedium),

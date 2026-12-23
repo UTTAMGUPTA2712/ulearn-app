@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/app_context.dart';
 import '../../core/db/database.dart';
 import '../../core/memory/memory_service.dart';
+import '../../core/suggestions.dart';
+import '../common/pick_field.dart';
 
 /// Everything the assistant knows about you: view, add, delete.
 class MemoryScreen extends StatelessWidget {
@@ -15,6 +17,7 @@ class MemoryScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('What I know about you')),
       floatingActionButton: FloatingActionButton(
+        heroTag: null,
         tooltip: 'Add a fact',
         onPressed: () => _add(context),
         child: const Icon(Icons.add),
@@ -32,21 +35,29 @@ class MemoryScreen extends StatelessWidget {
               ),
             );
           }
-          return ListView.builder(
+          final theme = Theme.of(context);
+          final categories = {...MemoryService.categories, for (final m in mems) m.category};
+          return ListView(
             padding: const EdgeInsets.only(bottom: 88),
-            itemCount: mems.length,
-            itemBuilder: (_, i) {
-              final m = mems[i];
-              return ListTile(
-                leading: Chip(label: Text(m.category), visualDensity: VisualDensity.compact),
-                title: Text(m.content),
-                trailing: IconButton(
-                  tooltip: 'Forget',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => ctx.memory.forget(m.id),
-                ),
-              );
-            },
+            children: [
+              for (final c in categories)
+                if (mems.where((m) => m.category == c).toList() case final facts when facts.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                    child: Text('${c[0].toUpperCase()}${c.substring(1)}', style: theme.textTheme.titleLarge),
+                  ),
+                  for (final m in facts)
+                    ListTile(
+                      contentPadding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
+                      title: Text(m.content, style: theme.textTheme.bodyLarge),
+                      trailing: IconButton(
+                        tooltip: 'Forget',
+                        icon: Icon(Icons.delete_outline, color: theme.colorScheme.onSurfaceVariant),
+                        onPressed: () => ctx.memory.forget(m.id),
+                      ),
+                    ),
+                ],
+            ],
           );
         },
       ),
@@ -55,12 +66,13 @@ class MemoryScreen extends StatelessWidget {
 
   Future<void> _add(BuildContext context) async {
     final text = TextEditingController();
-    var category = 'other';
+    var category = 'goal';
     final saved = await showDialog<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, setState) => AlertDialog(
           title: const Text('Add a fact'),
+          scrollable: true,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -71,12 +83,17 @@ class MemoryScreen extends StatelessWidget {
                   for (final cat in MemoryService.categories)
                     DropdownMenuItem(value: cat, child: Text(cat)),
                 ],
-                onChanged: (v) => setState(() => category = v ?? 'other'),
+                onChanged: (v) => setState(() {
+                  category = v ?? 'other';
+                  text.clear();
+                }),
               ),
-              TextField(
+              const SizedBox(height: 12),
+              PickField(
+                key: ValueKey(category),
                 controller: text,
-                autofocus: true,
-                decoration: const InputDecoration(hintText: 'e.g. User is preparing for SDE-2 interviews'),
+                options: memoryFacts[category] ?? [for (final facts in memoryFacts.values) ...facts],
+                label: 'Fact',
               ),
             ],
           ),

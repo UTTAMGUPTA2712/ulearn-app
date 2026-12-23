@@ -7,6 +7,7 @@ import '../db/database.dart';
 import '../llm/gemini_client.dart';
 import 'deck.dart';
 import 'fsrs.dart';
+import 'teaching_style.dart';
 
 class TopicSummary {
   const TopicSummary(this.topic, this.total, this.due);
@@ -86,6 +87,16 @@ class LearningService {
   /// New cards shown per day, so a big import doesn't flood the queue.
   static const newPerDay = 10;
 
+  /// The user's own topics, to pick from.
+  Future<List<String>> topicNames() async {
+    final topic = db.studyCards.topic;
+    final rows = await (db.selectOnly(db.studyCards, distinct: true)
+          ..addColumns([topic])
+          ..orderBy([OrderingTerm.asc(topic)]))
+        .get();
+    return [for (final r in rows) r.read(topic)!];
+  }
+
   /// How many more new cards may be started today.
   Future<int> newLeftToday() async {
     final now = DateTime.now();
@@ -96,6 +107,20 @@ class LearningService {
               having: first.isBiggerOrEqualValue(DateTime(now.year, now.month, now.day))))
         .get();
     return (newPerDay - started.length).clamp(0, newPerDay);
+  }
+
+  /// The share of [cards] still remembered [days] from now without more reviews,
+  /// 0 to 1. Null if none has been reviewed yet.
+  double? remembered(Iterable<StudyCard> cards, DateTime now, {int days = 0}) {
+    var sum = 0.0, count = 0;
+    for (final c in cards) {
+      final last = c.lastReviewAt;
+      if (last == null || c.stability <= 0) continue;
+      final elapsed = now.difference(last).inMinutes / Duration.minutesPerDay;
+      sum += fsrs.retrievability((elapsed < 0 ? 0 : elapsed) + days.toDouble(), c.stability);
+      count++;
+    }
+    return count == 0 ? null : sum / count;
   }
 
   /// Cards due now, counting at most [newLeft] new ones.
@@ -296,6 +321,7 @@ class LearningService {
       system: 'You are an expert teacher writing spaced-repetition flashcards. '
           'One idea per card. Front: a short, specific question. Back: a crisp answer '
           '(1-3 sentences, include an example when useful). Order from fundamentals to advanced. '
+          'Prefer questions that make one think (what happens if, why, spot the bug) over definitions. '
           'Tailor to the learner. $codeCardRules\nAbout the learner:\n$profile',
       contents: [
         GeminiClient.userText('Topic: $topic\nLevel: $level\nNumber of cards: $count\n'
@@ -361,6 +387,7 @@ class LearningService {
       purpose: 'quiz',
       system: 'You write multiple-choice quizzes that test understanding, not trivia. '
           'Exactly 4 options per question, one correct, plausible distractors. '
+          'Ask about small real situations, not definitions. $teachingStyle '
           'The explanation says why the answer is right and the common mistake.\n'
           'About the learner:\n$profile',
       contents: [

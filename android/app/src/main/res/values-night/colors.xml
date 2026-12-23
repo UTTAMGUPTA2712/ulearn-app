@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The page colour in lib/features/common/theme.dart -->
+    <color name="surface">#0B2530</color>
+</resources>

@@ -237,7 +237,8 @@ class JobRunner {
       model: c.settings.fastModel,
       purpose: 'fact:${job.id}',
       system: 'Write one surprising, accurate quick fact the user probably does not '
-          'know, under 300 characters, plain text. Do not repeat earlier facts.',
+          'know, under 300 characters, plain text. Say why it matters or what it explains. '
+          'Do not repeat earlier facts.',
       contents: [GeminiClient.userText('Topic: ${job.payload}\nEarlier facts:\n$avoid')],
     );
     await Notifier.show(job.id, '💡 ${job.title}', result.text);

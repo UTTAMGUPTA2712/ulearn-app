@@ -198,15 +198,15 @@ GOOGLE (the only outside services)
 
 Each request contains, in order:
 
-1. The bot's persona and rules
-2. What it knows about you
-3. The current time
-4. The recent chat
-5. The list of tools it can call
+1. The list of tools it can call
+2. The bot's persona and rules
+3. A rolling summary of older chat, then the recent messages
+4. Your new message
+5. What it knows about you, the current time and what is set up
 
 Gemini either replies or asks to call a tool. The app runs the tool on the phone, sends the result back and repeats, up to 6 steps. Tools that act on your behalf (creating or deleting schedules, and later sending email) show a **confirm dialog** first.
 
-The persona and rules come first in every request so Gemini's automatic caching makes repeat calls cheaper.
+What never changes comes first and what always changes comes last, so Gemini's automatic caching can discount the repeated start. It only applies to requests above a minimum size (4,096 tokens on current models), so mostly in longer chats. Settings shows how many input tokens came from the cache.
 
 Many Gemini models won't let you use the built-in Google Search tool and your own tools in the same request. So `web_search` is one of the app's own tools, and it makes a **separate** Gemini call with search turned on.
 
@@ -228,6 +228,7 @@ Many Gemini models won't let you use the built-in Google Search tool and your ow
   
   WorkManager runs `runDue()` every 15 minutes as a safety net. Alarms are set again after a reboot.
 - **No double runs:** each job is claimed with a conditional update (`WHERE next_run_at = old value`), so the alarm and WorkManager can't run the same job twice.
+- **Scheduling by picking:** "New schedule" in the Schedules tab. Choose what, when and which days from lists.
 - **Scheduling by chat:** you say "watch news on my stocks every 30 min on weekdays 9:15 to 3:30". Gemini calls `create_schedule`, you confirm, and it's saved.
 
 ### Market news pipeline (`lib/core/scheduler/job_runner.dart`)
@@ -280,6 +281,8 @@ If there are no new headlines, **no LLM call is made**, so background runs cost 
   - Cards you mark "Again" come back later in the same session.
   - If nothing is due, you can practise a topic anyway.
 - **Quiz me:** Gemini writes a multiple-choice quiz and focuses on cards you keep forgetting. You see an explanation after each answer. At the end you can turn missed questions into flashcards, and your score is saved to memory so the coach in chat knows your progress.
+- **Look:** memory is drawn as water. Learn opens on your forgetting curve, topic tiles fill to how much you still remember, and reviews, lessons, quizzes and drills run full screen in the topic's colour with water that rises as you progress. Colours and type are in `lib/features/common/theme.dart`, the water in `lib/features/common/tide.dart`.
+- **Pick instead of type:** topics, roles, companies, stocks, reminders and memory facts come from searchable lists (`lib/core/suggestions.dart`), and you can still type your own. In chat, the model ends its questions with an `OPTIONS: a | b` line, which the app shows as buttons (`lib/core/agent/quick_replies.dart`).
 - **Teaching in chat:** the chat asks you questions instead of lecturing. `create_flashcards` saves cards from the conversation, and `learning_progress` lets the coach see your topics, due cards and streak.
 - **Daily cards:** `card_drop` jobs send a due card at the intervals you set. You can tap **Forgot / Got it** right on the notification, and it's graded in the background without opening the app. Tapping the notification itself opens that card with its answer. When no cards are due, you get a fresh quick fact on the job's topic instead.
 - **Courses:** a syllabus per topic. Each lesson is written when you first open it and then kept; finishing one can add flashcards. Lessons can be read aloud.
@@ -326,7 +329,7 @@ memories        facts about you (category, content, confidence, superseded_by, e
 jobs            schedules (kind, title, payload, at_minute_of_day, days_mask,
                 interval_minutes, window_start/end_minute, next_run_at, enabled)
 job_runs        run history (status, output)
-llm_usage       tokens per call (model, purpose)
+llm_usage       tokens per call (model, purpose, input, cached input, output)
 seen_items      already-processed news links
 study_cards     flashcards (code = optional snippet, deck_key = deck/id if imported) with FSRS fields (due, stability, difficulty, reps, lapses, state, last_review_at)
 card_reviews    review log (rating, elapsed days, interval) for streaks and future FSRS tuning
@@ -338,7 +341,7 @@ interview_turns interview transcripts
 
 Planned tables: `conversations`, `memories_fts`.
 
-The schema is at version 4. Migrations live in `AppDatabase.migration` (`lib/core/db/database.dart`). After changing a table, bump `schemaVersion`, add a step in `onUpgrade`, and re-run `build_runner`.
+The schema is at version 5. Migrations live in `AppDatabase.migration` (`lib/core/db/database.dart`). After changing a table, bump `schemaVersion`, add a step in `onUpgrade`, and re-run `build_runner`.
 
 ---
 

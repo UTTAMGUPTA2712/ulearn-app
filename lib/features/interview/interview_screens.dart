@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import '../../core/app_context.dart';
 import '../../core/db/database.dart';
 import '../../core/interview/interview_service.dart';
+import '../../core/suggestions.dart';
 import '../common/code_text.dart';
+import '../common/pick_field.dart';
 import 'interview_session_screen.dart';
 
 /// Past mock interviews, and the way into a new one.
@@ -107,6 +109,8 @@ class InterviewSetupScreen extends StatefulWidget {
 }
 
 class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
+  static const _levels = ['intern', 'junior', 'mid-level', 'senior', 'lead'];
+
   final _role = TextEditingController();
   final _company = TextEditingController();
   final _job = TextEditingController();
@@ -117,6 +121,26 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
   String _resume = '';
   String? _resumeName;
   bool _busy = false;
+  List<Interview> _past = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPast();
+  }
+
+  /// Starts from the last interview's role and level, which rarely change.
+  Future<void> _loadPast() async {
+    final past = await widget.ctx.interviews.watchAll().first;
+    if (!mounted || past.isEmpty) return;
+    setState(() {
+      _past = past;
+      if (_role.text.isEmpty) {
+        _role.text = past.first.role;
+        if (_levels.contains(past.first.level)) _level = past.first.level;
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -173,23 +197,21 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          TextField(
-            controller: _role,
-            decoration: const InputDecoration(
-                labelText: 'Role', hintText: 'e.g. Backend engineer', border: OutlineInputBorder()),
-          ),
+          PickField(controller: _role, options: [for (final i in _past) i.role, ...jobRoles], label: 'Role'),
           gap,
-          TextField(
+          PickField(
             controller: _company,
-            decoration: const InputDecoration(labelText: 'Company (optional)', border: OutlineInputBorder()),
+            options: [for (final i in _past) if (i.company.isNotEmpty) i.company, ...companies],
+            label: 'Company (optional)',
           ),
           gap,
           DropdownButtonFormField<String>(
+            key: ValueKey(_past.length),
             isExpanded: true,
             initialValue: _level,
             decoration: const InputDecoration(labelText: 'Level', border: OutlineInputBorder()),
             items: [
-              for (final l in ['intern', 'junior', 'mid-level', 'senior', 'lead'])
+              for (final l in _levels)
                 DropdownMenuItem(value: l, child: Text(l)),
             ],
             onChanged: (v) => setState(() => _level = v!),

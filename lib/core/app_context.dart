@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 
 import 'agent/agent.dart';
@@ -38,12 +39,13 @@ class AppContext {
     final key = await Secrets.apiKey();
     if (key == null || key.isEmpty) return null;
     final settings = await Secrets.models();
-    final gemini = GeminiClient(key, onUsage: (model, purpose, prompt, output) async {
+    final gemini = GeminiClient(key, onUsage: (model, purpose, prompt, output, {cached = 0}) async {
       await db.into(db.llmUsage).insert(LlmUsageCompanion.insert(
             model: model,
             purpose: purpose,
             promptTokens: prompt,
             outputTokens: output,
+            cachedTokens: Value(cached),
           ));
     });
     return AppContext._(db, gemini, settings);

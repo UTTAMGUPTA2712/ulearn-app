@@ -88,8 +88,14 @@ class Scheduler {
     if (job.intervalMinutes != null) {
       final window = job.windowStartMinute == null
           ? ''
-          : ' between ${formatMinute(job.windowStartMinute!)}–${formatMinute(job.windowEndMinute ?? 1439)}';
-      return 'every ${job.intervalMinutes} min$window, $days';
+          : ' from ${formatMinute(job.windowStartMinute!)} to ${formatMinute(job.windowEndMinute ?? 1439)}';
+      final minutes = job.intervalMinutes!;
+      final every = minutes % 60 != 0
+          ? '$minutes min'
+          : minutes == 60
+              ? 'hour'
+              : '${minutes ~/ 60} hours';
+      return 'every $every$window, $days';
     }
     if (job.atMinuteOfDay != null) return 'at ${formatMinute(job.atMinuteOfDay!)}, $days';
     return 'once';

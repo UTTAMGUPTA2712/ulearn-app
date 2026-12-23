@@ -4,10 +4,12 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:flutter/material.dart';
 
+import '../../core/agent/quick_replies.dart';
 import '../../core/agent/tools.dart';
 import '../../core/app_context.dart';
 import '../../core/db/database.dart';
 import '../../core/secure/secrets.dart';
+import '../../core/suggestions.dart';
 import '../../core/voice/speech.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -70,8 +72,9 @@ class _ChatScreenState extends State<ChatScreen> {
         ));
   }
 
-  Future<void> _send() async {
-    final text = _input.text.trim();
+  /// Sends [picked], or what is in the text box.
+  Future<void> _send([String? picked]) async {
+    final text = (picked ?? _input.text).trim();
     if (text.isEmpty || _busy) return;
     setState(() => _busy = true);
     await Speech.instance.stopListening();
@@ -115,6 +118,55 @@ class _ChatScreenState extends State<ChatScreen> {
     return ok ?? false;
   }
 
+  /// Answers to the last question, or ideas to start with. Typing narrows them down.
+  Widget _quickReplies() => StreamBuilder<List<Message>>(
+        stream: _messages,
+        builder: (context, snap) {
+          final last = snap.data?.firstOrNull;
+          final options =
+              last == null || last.role == 'user' ? const <String>[] : splitQuickReplies(last.content).options;
+          return ValueListenableBuilder(
+            valueListenable: _input,
+            builder: (_, value, _) {
+              final typed = value.text.trim();
+              final shown = typed.isEmpty
+                  ? (options.isEmpty ? chatStarters : options)
+                  : matchOptions(
+                      [...options, ...chatStarters, for (final t in learningTopics) 'Teach me $t'], typed)
+                      .take(8)
+                      .toList();
+              if (_busy || shown.isEmpty) return const SizedBox.shrink();
+              // Answers to a question are all in view; ideas scroll sideways.
+              if (typed.isEmpty && options.isNotEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final o in options) ActionChip(label: Text(o), onPressed: () => _send(o)),
+                    ],
+                  ),
+                );
+              }
+              return SingleChildScrollView(
+                key: ValueKey((last?.id, typed)),
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    for (final o in shown)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ActionChip(label: Text(o), onPressed: () => _send(o)),
+                      ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -137,7 +189,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 final messages = snap.data ?? const <Message>[];
                 return ListView.builder(
                   reverse: true,
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   itemCount: messages.length,
                   itemBuilder: (_, i) => _Bubble(message: messages[i]),
                 );
@@ -145,10 +197,11 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
           if (_busy) const LinearProgressIndicator(minHeight: 2),
+          _quickReplies(),
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+              padding: const EdgeInsets.fromLTRB(16, 8, 12, 12),
               child: Row(
                 children: [
                   Expanded(
@@ -159,7 +212,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
                       decoration: const InputDecoration(
-                        hintText: 'Ask, teach me, remind me…',
+                        hintText: 'Ask me anything',
                         border: OutlineInputBorder(),
                         isDense: true,
                       ),
@@ -196,17 +249,24 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final mine = message.role == 'user';
     final scheme = Theme.of(context).colorScheme;
+    if (!mine) {
+      // Replies are for reading, so they get the full width instead of a bubble.
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: SelectableText(splitQuickReplies(message.content).text, style: Theme.of(context).textTheme.bodyLarge),
+      );
+    }
     return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: Alignment.centerRight,
       child: Container(
         constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.82),
         margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: mine ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(16),
+          color: scheme.primaryContainer,
+          borderRadius: const BorderRadius.all(Radius.circular(20)).copyWith(bottomRight: const Radius.circular(4)),
         ),
-        child: SelectableText(message.content),
+        child: SelectableText(message.content, style: TextStyle(color: scheme.onPrimaryContainer, fontSize: 16)),
       ),
     );
   }

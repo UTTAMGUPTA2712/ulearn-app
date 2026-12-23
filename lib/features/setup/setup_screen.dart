@@ -1,15 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/llm/gemini_client.dart';
 import '../../core/notifications/notifier.dart';
 import '../../core/secure/secrets.dart';
+import '../common/theme.dart';
+import '../common/tide.dart';
 
 /// Step 1 of the setup bot: API key + model choice. The rest of onboarding
 /// happens as a conversation in Chat.
 class SetupScreen extends StatefulWidget {
-  const SetupScreen({super.key, required this.onDone});
+  const SetupScreen({super.key, required this.onDone, this.current});
 
   final VoidCallback onDone;
+
+  /// The models in use, kept when only the key changes.
+  final ModelSettings? current;
 
   @override
   State<SetupScreen> createState() => _SetupScreenState();
@@ -23,26 +30,24 @@ class _SetupScreenState extends State<SetupScreen> {
   String? _error;
   bool _busy = false;
 
-  static const _excluded = ['tts', 'image', 'embedding', 'audio', 'live', 'aqa', 'imagen', 'veo', 'learnlm'];
-
   Future<void> _check() async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final all = await GeminiClient(_key.text.trim()).listModels();
-      final models = all.where((m) => !_excluded.any(m.contains)).toList()
-        ..sort((a, b) => b.compareTo(a)); // newer versions first
+      final models = await GeminiClient(_key.text.trim()).listTextModels();
       if (models.isEmpty) throw StateError('No text models available for this key.');
-      String pick(String word) => models.firstWhere(
-            (m) => m.contains(word) && !m.contains('lite'),
-            orElse: () => models.first,
-          );
+      String pick(String word, String? current) => models.contains(current)
+          ? current!
+          : models.firstWhere(
+              (m) => m.contains(word) && !m.contains('lite'),
+              orElse: () => models.first,
+            );
       setState(() {
         _models = models;
-        _chatModel = pick('pro');
-        _fastModel = pick('flash');
+        _chatModel = pick('pro', widget.current?.chatModel);
+        _fastModel = pick('flash', widget.current?.fastModel);
       });
     } catch (e) {
       setState(() => _error = '$e');
@@ -52,25 +57,42 @@ class _SetupScreenState extends State<SetupScreen> {
   }
 
   Future<void> _save() async {
-    await Secrets.save(
-      apiKey: _key.text.trim(),
-      chatModel: _chatModel!,
-      fastModel: _fastModel!,
-    );
-    await Notifier.requestPermissions();
-    widget.onDone();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await Secrets.save(
+        apiKey: _key.text.trim(),
+        chatModel: _chatModel!,
+        fastModel: _fastModel!,
+      ).timeout(const Duration(seconds: 15));
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = 'Could not save the key on this phone: $e';
+        });
+      }
+      return;
+    }
+    // Not awaited: the app works without these, so they must not hold it up.
+    unawaited(Notifier.requestPermissions().catchError((Object e) => debugPrint('permissions: $e')));
+    if (mounted) widget.onDone();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      body: SafeArea(
+    return ImmersiveScaffold(
+      world: Palette.worlds.first,
+      level: _models.isEmpty ? 0.35 : 0.7,
+      title: widget.current == null ? null : 'Change API key',
+      builder: (context) => SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
             const SizedBox(height: 24),
-            Text('Ulearn', style: theme.textTheme.displaySmall),
+            Text('Ulearn', style: Theme.of(context).textTheme.displayMedium),
             const SizedBox(height: 8),
             Text('Your assistant, scheduler, teacher and coach. '
                 'Everything stays on this phone; it only talks to Google with your key.'),
@@ -85,14 +107,10 @@ class _SetupScreenState extends State<SetupScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            FilledButton.tonal(
+            FilledButton(
               onPressed: _busy ? null : _check,
               child: Text(_busy ? 'Checking…' : 'Check key'),
             ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-            ],
             if (_models.isNotEmpty) ...[
               const SizedBox(height: 24),
               _modelPicker('Chat model (teaching, interviews)', _chatModel,
@@ -105,10 +123,14 @@ class _SetupScreenState extends State<SetupScreen> {
                 'Privacy: on Google\'s free tier, prompts may be used to improve Google '
                 'products. This app sends what it knows about you with each request, so a '
                 'billing-enabled key is recommended.',
-                style: theme.textTheme.bodySmall,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 24),
-              FilledButton(onPressed: _save, child: const Text('Save & start')),
+              FilledButton(onPressed: _busy ? null : _save, child: const Text('Save & start')),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ],
           ],
         ),

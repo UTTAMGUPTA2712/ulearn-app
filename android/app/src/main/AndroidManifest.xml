@@ -75,6 +75,10 @@
             </intent-filter>
         </receiver>
 
+        <!-- flutter_local_notifications: without this, notification buttons do nothing -->
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
         <!-- flutter_local_notifications (scheduled notifications survive reboot) -->
         <receiver
             android:exported="false"

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-const codeStyle = TextStyle(fontFamily: 'monospace', fontSize: 14, height: 1.4);
+const codeStyle = TextStyle(fontFamily: 'AtkinsonMono', fontFamilyFallback: ['monospace'], fontSize: 14, height: 1.5);
 
 /// Left-aligned monospace code that scrolls sideways instead of wrapping.
 class CodeBlock extends StatelessWidget {
@@ -13,7 +13,7 @@ class CodeBlock extends StatelessWidget {
         width: double.infinity,
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/learning/learning_service.dart';
+import '../common/theme.dart';
+import '../common/tide.dart';
 
 /// AI-written multiple-choice quiz. Missed questions become flashcards and the
 /// score is saved to memory so the coach knows your progress.
@@ -21,15 +23,23 @@ class _QuizScreenState extends State<QuizScreen> {
   int _score = 0;
   final _missed = <QuizQuestion>[];
   bool _saved = false;
+  int _total = 0;
 
   @override
   void initState() {
     super.initState();
-    _quiz = widget.learning.generateQuiz(widget.topic);
+    _quiz = _load();
+  }
+
+  Future<List<QuizQuestion>> _load() async {
+    final quiz = await widget.learning.generateQuiz(widget.topic);
+    if (mounted) setState(() => _total = quiz.length);
+    return quiz;
   }
 
   void _restart() => setState(() {
-        _quiz = widget.learning.generateQuiz(widget.topic);
+        _quiz = _load();
+        _total = 0;
         _index = 0;
         _picked = null;
         _score = 0;
@@ -56,9 +66,11 @@ class _QuizScreenState extends State<QuizScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text('Quiz · ${widget.topic}')),
-      body: FutureBuilder<List<QuizQuestion>>(
+    return ImmersiveScaffold(
+      world: Palette.world(widget.topic),
+      level: _total == 0 ? 0 : (_index + (_picked == null ? 0 : 1)) / _total,
+      title: widget.topic,
+      builder: (_) => FutureBuilder<List<QuizQuestion>>(
         future: _quiz,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
@@ -89,32 +101,19 @@ class _QuizScreenState extends State<QuizScreen> {
 
   Widget _question(BuildContext context, QuizQuestion q, int total) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
         Text('Question ${_index + 1} of $total', style: theme.textTheme.labelLarge),
         const SizedBox(height: 12),
-        Text(q.question, style: theme.textTheme.titleLarge),
+        Text(q.question, style: theme.textTheme.headlineMedium),
         const SizedBox(height: 20),
         for (var i = 0; i < q.options.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: OutlinedButton(
-              onPressed: () => _pick(q, i),
-              style: OutlinedButton.styleFrom(
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.all(16),
-                backgroundColor: _picked == null
-                    ? null
-                    : i == q.answerIndex
-                        ? scheme.primaryContainer
-                        : i == _picked
-                            ? scheme.errorContainer
-                            : null,
-              ),
-              child: Text(q.options[i]),
-            ),
+          AnswerOption(
+            text: q.options[i],
+            onPick: () => _pick(q, i),
+            right: _picked == null ? null : i == q.answerIndex,
+            picked: i == _picked,
           ),
         if (_picked != null) ...[
           const SizedBox(height: 8),

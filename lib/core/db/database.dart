@@ -83,6 +83,9 @@ class LlmUsage extends Table {
   TextColumn get model => text()();
   TextColumn get purpose => text()();
   IntColumn get promptTokens => integer()();
+
+  /// The part of [promptTokens] that Gemini read from its cache, at a discount.
+  IntColumn get cachedTokens => integer().withDefault(const Constant(0))();
   IntColumn get outputTokens => integer()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
@@ -205,7 +208,7 @@ class AppDatabase extends _$AppDatabase {
   static final AppDatabase instance = AppDatabase();
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -224,6 +227,9 @@ class AppDatabase extends _$AppDatabase {
           if (from < 4) {
             await m.addColumn(studyCards, studyCards.code);
             await m.addColumn(studyCards, studyCards.deckKey);
+          }
+          if (from < 5) {
+            await m.addColumn(llmUsage, llmUsage.cachedTokens);
           }
         },
       );

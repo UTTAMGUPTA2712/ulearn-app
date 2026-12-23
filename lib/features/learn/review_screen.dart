@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/db/database.dart';
 import '../../core/learning/fsrs.dart';
 import '../../core/learning/learning_service.dart';
 import '../common/code_text.dart';
 import '../common/dictation_field.dart';
+import '../common/theme.dart';
+import '../common/tide.dart';
 
 /// Flashcard review: show front → predict or explain (optional) → reveal back → grade with FSRS.
 class ReviewScreen extends StatefulWidget {
@@ -144,31 +147,22 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.topic ?? 'Review'),
-        actions: [
-          if (_queue.isNotEmpty) ...[
-            IconButton(
-              tooltip: 'Edit card',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: _edit,
-            ),
-            IconButton(
-              tooltip: 'Delete card',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: _delete,
-            ),
-          ],
+    final topic = widget.topic ?? _queue.firstOrNull?.topic;
+    final total = _done + _queue.length;
+    return ImmersiveScaffold(
+      world: topic == null ? Palette.worlds.first : Palette.world(topic),
+      // The water rises as cards are done.
+      level: _loading ? 0 : total == 0 ? 1 : _done / total,
+      title: topic ?? 'Review',
+      actions: [
+        if (_queue.isNotEmpty) ...[
+          Center(child: Text('${_queue.length} left')),
+
+          IconButton(tooltip: 'Edit card', icon: const Icon(Icons.edit_outlined), onPressed: _edit),
+          IconButton(tooltip: 'Delete card', icon: const Icon(Icons.delete_outline), onPressed: _delete),
         ],
-        bottom: _queue.isEmpty
-            ? null
-            : PreferredSize(
-                preferredSize: const Size.fromHeight(4),
-                child: LinearProgressIndicator(value: _done / (_done + _queue.length)),
-              ),
-      ),
-      body: _loading
+      ],
+      builder: (context) => _loading
           ? const Center(child: CircularProgressIndicator())
           : _queue.isEmpty
               ? _finished(context)
@@ -183,10 +177,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.celebration_outlined, size: 64),
-            const SizedBox(height: 16),
             Text(_done == 0 ? 'Nothing due right now.' : 'Done! $_done reviews.',
-                style: Theme.of(context).textTheme.titleLarge),
+                style: Theme.of(context).textTheme.displaySmall, textAlign: TextAlign.center),
             if (_waiting > 0) ...[
               const SizedBox(height: 8),
               Text('$_waiting new ${_waiting == 1 ? 'card is' : 'cards are'} waiting. '
@@ -198,7 +190,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 onPressed: () => _load(practice: true),
                 child: const Text('Practice all cards anyway'),
               ),
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Back')),
+            const SizedBox(height: 8),
+            FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Back')),
           ],
         ),
       ),
@@ -210,15 +203,22 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final preview = widget.learning.preview(card);
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.topic == null)
-              Text(card.topic, style: theme.textTheme.labelLarge, textAlign: TextAlign.center),
             Expanded(
-              child: SingleChildScrollView(
-                child: _content(theme, card),
+              child: LayoutBuilder(
+                builder: (_, box) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: box.maxHeight),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [_content(theme, card)],
+                    ),
+                  ),
+                ),
               ),
             ),
             if (!_revealed)
@@ -234,17 +234,27 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: FilledButton.tonal(
-                          onPressed: () => _grade(r),
+                        child: FilledButton(
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            _grade(r);
+                          },
                           style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(56),
+                            minimumSize: const Size.fromHeight(60),
                             padding: EdgeInsets.zero,
+                            foregroundColor: Palette.ink,
+                            backgroundColor: switch (r) {
+                              Rating.again => Palette.again,
+                              Rating.hard => Palette.hard,
+                              Rating.good => Palette.good,
+                              Rating.easy => Palette.easy,
+                            },
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(r.label),
-                              Text(Fsrs.formatInterval(preview[r]!), style: theme.textTheme.labelSmall),
+                              Text(Fsrs.formatInterval(preview[r]!), style: theme.textTheme.labelSmall?.copyWith(color: Palette.ink)),
                             ],
                           ),
                         ),
@@ -260,15 +270,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   Widget _content(ThemeData theme, StudyCard card) {
     final code = card.hasCode;
-    final align = code ? TextAlign.start : TextAlign.center;
+    const align = TextAlign.start;
     final predicted = _prediction.text.trim();
     final explained = _explanation.text.trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(height: code ? 16 : 32),
+        const SizedBox(height: 16),
         FencedText(card.front,
-            style: code ? theme.textTheme.titleMedium : theme.textTheme.headlineSmall, textAlign: align),
+            style: code ? theme.textTheme.titleLarge : theme.textTheme.headlineMedium, textAlign: align),
         if (card.code != null) ...[const SizedBox(height: 12), CodeBlock(card.code!)],
         if (card.isUnchecked)
           Padding(
@@ -296,6 +306,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             DictationField(key: ValueKey(_shown), controller: _explanation, label: 'Explain why')
           else
             Align(
+              alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: () => setState(() => _explaining = true),
                 icon: const Icon(Icons.record_voice_over_outlined),
@@ -309,9 +320,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
             CodeBlock(predicted),
             const SizedBox(height: 16),
           ],
-          if (code) Text('Answer', style: theme.textTheme.labelLarge) else const Divider(),
-          const SizedBox(height: 4),
-          ..._back(theme, card, align),
+          Reveal(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (code) Text('Answer', style: theme.textTheme.labelLarge) else const Divider(),
+                const SizedBox(height: 12),
+                ..._back(theme, card, align),
+              ],
+            ),
+          ),
           if (explained.isNotEmpty) ..._explanationCheck(theme, explained),
         ],
         const SizedBox(height: 16),
@@ -325,7 +343,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     return [
       if (why > 0) ...[CodeBlock(card.back.substring(0, why)), const SizedBox(height: 12)],
       FencedText(why > 0 ? card.back.substring(why).trim() : card.back,
-          style: theme.textTheme.titleMedium, textAlign: align),
+          style: theme.textTheme.bodyLarge?.copyWith(fontSize: 19), textAlign: align),
     ];
   }
 

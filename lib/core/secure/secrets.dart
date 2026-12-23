@@ -1,13 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+/// Shared by all services, so a change in Settings applies to the next request.
 class ModelSettings {
-  const ModelSettings({required this.chatModel, required this.fastModel});
+  ModelSettings({required this.chatModel, required this.fastModel});
 
   /// Used for chat, teaching and interviews.
-  final String chatModel;
+  String chatModel;
 
   /// Used for background jobs, memory extraction and news scoring.
-  final String fastModel;
+  String fastModel;
 }
 
 /// API key and model choices, stored in the Android Keystore.
@@ -22,6 +24,18 @@ class Secrets {
 
   static const defaultChatModel = 'gemini-2.5-pro';
   static const defaultFastModel = 'gemini-2.5-flash';
+
+  /// Creates the encryption key on first launch. The plugin does that on first
+  /// use without a lock, so if the app and a background engine both get there
+  /// at once, one overwrites the other's key and nothing can be read again.
+  /// Errors are left for the screens that read real values to show.
+  static Future<void> prepare() async {
+    try {
+      await _storage.read(key: _kApiKey).timeout(const Duration(seconds: 10));
+    } catch (e) {
+      debugPrint('secure storage is not available: $e');
+    }
+  }
 
   static Future<String?> apiKey() => _storage.read(key: _kApiKey);
 
@@ -38,6 +52,12 @@ class Secrets {
     await _storage.write(key: _kApiKey, value: apiKey);
     await _storage.write(key: _kChatModel, value: chatModel);
     await _storage.write(key: _kFastModel, value: fastModel);
+  }
+
+  /// Changes the models only; the API key stays as it is.
+  static Future<void> saveModels(ModelSettings m) async {
+    await _storage.write(key: _kChatModel, value: m.chatModel);
+    await _storage.write(key: _kFastModel, value: m.fastModel);
   }
 
   // ------------------------------------------------- other private settings
@@ -64,6 +84,4 @@ class Secrets {
   static Future<bool> flag(String name) async => await read(name) == 'true';
 
   static Future<void> setFlag(String name, bool on) => write(name, on ? 'true' : null);
-
-  static Future<void> clearApiKey() => _storage.delete(key: _kApiKey);
 }
