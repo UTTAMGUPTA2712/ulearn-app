@@ -72,7 +72,17 @@ Sideloading means the Play Store's rules on exact alarms and battery exemptions 
 
 The release build is signed with this computer's debug key. Building on another computer gives a different signature, so Android will refuse to update the app, and uninstalling it erases its data. Make a Drive backup first, or set up your own signing key.
 
-### 5. Google setup (optional: Gmail, Calendar, Tasks, Drive backup, price alerts)
+### 5. Import the starter decks (optional)
+
+`decks/` holds 40 JavaScript and TypeScript interview cards. Copy the files to the phone, then use the upload button at the top of the **Learn** tab, one file at a time:
+
+```bash
+adb push decks/ /sdcard/Download/
+```
+
+Importing a changed deck again updates its cards and keeps your review progress. `node tool/check_decks.mjs` (after `npm install --prefix tool`) runs every card's code and compares it with the answer.
+
+### 6. Google setup (optional: Gmail, Calendar, Tasks, Drive backup, price alerts)
 
 The app has no built-in Google credentials. You register it once in your own free Cloud project:
 
@@ -117,6 +127,8 @@ There is no client ID to paste: Google recognises the app by its package name an
 | Encrypted database, app lock | ✅ done |
 | Encrypted Drive backup and restore | ✅ done, not yet tried with a real account |
 | Share from other apps, home-screen widget | ✅ done |
+| Code cards (predict the output, fill in a line), JSON deck import, 10 new cards a day, card editing | ✅ done |
+| Explain an answer aloud and have Gemini check it; 10-minute code drills | ✅ done, not yet tried with a real key |
 | Photo to cards, weekly recap, goals and habits, location reminders, Health Connect | ⏳ ideas |
 
 ---
@@ -316,7 +328,7 @@ jobs            schedules (kind, title, payload, at_minute_of_day, days_mask,
 job_runs        run history (status, output)
 llm_usage       tokens per call (model, purpose)
 seen_items      already-processed news links
-study_cards     flashcards with FSRS fields (due, stability, difficulty, reps, lapses, state, last_review_at)
+study_cards     flashcards (code = optional snippet, deck_key = deck/id if imported) with FSRS fields (due, stability, difficulty, reps, lapses, state, last_review_at)
 card_reviews    review log (rating, elapsed days, interval) for streaks and future FSRS tuning
 lessons         syllabus and lesson text per topic
 watch_states    what page and price watchers saw last time
@@ -326,7 +338,7 @@ interview_turns interview transcripts
 
 Planned tables: `conversations`, `memories_fts`.
 
-The schema is at version 3. Migrations live in `AppDatabase.migration` (`lib/core/db/database.dart`). After changing a table, bump `schemaVersion`, add a step in `onUpgrade`, and re-run `build_runner`.
+The schema is at version 4. Migrations live in `AppDatabase.migration` (`lib/core/db/database.dart`). After changing a table, bump `schemaVersion`, add a step in `onUpgrade`, and re-run `build_runner`.
 
 ---
 
@@ -387,6 +399,7 @@ lib/
     db/db_cipher.dart               database encryption key and one-time encryption of old files
     google/                         sign-in, REST client, Gmail, Calendar, Tasks, Drive, Sheets
     backup/                         encrypted export/restore and the Drive backup job
+    interview/drill_service.dart    code drills: one snippet, a few questions, a score
     interview/interview_service.dart  interviewer prompt, transcript, report
     voice/                          speech in/out, Gemini Live session and protocol
     intake/share_intake.dart        text shared from other apps
@@ -396,6 +409,7 @@ lib/
     memory/memory_service.dart      fact extraction, retrieval, embeddings
     learning/fsrs.dart              FSRS spaced-repetition algorithm (pure Dart)
     learning/learning_service.dart  reviews, card + quiz generation, streaks
+    learning/deck.dart              deck file format and checks
     learning/lesson_service.dart    syllabus and lessons
     notifications/today_widget.dart home-screen widget contents
     notifications/notifier.dart     local notifications, action buttons, tap stream

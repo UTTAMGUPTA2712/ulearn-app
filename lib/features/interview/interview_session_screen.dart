@@ -7,6 +7,7 @@ import '../../core/db/database.dart';
 import '../../core/interview/interview_service.dart';
 import '../../core/voice/live_session.dart';
 import '../../core/voice/speech.dart';
+import '../common/code_text.dart';
 import 'interview_screens.dart';
 
 /// One interview: live voice with Gemini, or turn by turn using the phone's own
@@ -230,7 +231,7 @@ class _InterviewSessionScreenState extends State<InterviewSessionScreen> {
                     color: mine ? scheme.primaryContainer : scheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Text(turns[i].content),
+                  child: FencedText(turns[i].content),
                 ),
               );
             },

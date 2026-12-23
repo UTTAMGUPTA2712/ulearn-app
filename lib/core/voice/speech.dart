@@ -57,6 +57,7 @@ class Speech {
   /// Drops links and Markdown marks, which sound bad read aloud.
   static String forSpeech(String text) {
     final s = text
+        .replaceAll(RegExp(r'```[\s\S]*?(```|$)'), ' The code is on the screen. ')
         .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]+\)'), (m) => m[1]!)
         .replaceAll(RegExp(r'https?://\S+'), '')
         .replaceAll(RegExp(r'[*_`#>|]'), '')

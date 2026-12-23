@@ -43,3 +43,6 @@ google-services.json
 
 # Logs
 *.log
+
+# Deck checker
+/tool/node_modules/

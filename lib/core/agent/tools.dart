@@ -239,24 +239,18 @@ List<AgentTool> buildTools(AppContext ctx) {
     ),
     AgentTool(
       name: 'create_flashcards',
-      description: 'Save flashcards for spaced review. Keep fronts short and backs crisp.',
+      description: 'Save flashcards for spaced review. Keep fronts short and backs crisp. '
+          '${LearningService.codeCardRules}',
       parameters: _obj({
         'topic': _str,
         'cards': {
           'type': 'ARRAY',
-          'items': _obj({'front': _str, 'back': _str}, ['front', 'back']),
+          'items': _obj({'front': _str, 'back': _str, 'code': _str}, ['front', 'back']),
         },
       }, ['topic', 'cards']),
       handler: (a) async {
         final cards = ((a['cards'] as List?) ?? const []).cast<Map>();
-        for (final c in cards) {
-          await db.into(db.studyCards).insert(StudyCardsCompanion.insert(
-                topic: '${a['topic']}',
-                front: '${c['front']}',
-                back: '${c['back']}',
-              ));
-        }
-        return {'saved': cards.length};
+        return {'saved': await ctx.learning.addCards('${a['topic']}', LearningService.cardsFromJson(cards))};
       },
     ),
     AgentTool(
@@ -264,7 +258,7 @@ List<AgentTool> buildTools(AppContext ctx) {
       description: 'Get the user\'s flashcard topics, cards due now, and review streak.',
       handler: (_) async {
         final cards = await db.select(db.studyCards).get();
-        final topics = LearningService.summarise(cards, DateTime.now());
+        final topics = LearningService.summarise(cards, DateTime.now(), newLeft: await ctx.learning.newLeftToday());
         return {
           'streak_days': await ctx.learning.streakDays(),
           'topics': [

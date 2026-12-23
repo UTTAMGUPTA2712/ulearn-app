@@ -1,0 +1,51 @@
+{
+  "deck": "js-closures",
+  "topic": "JS: closures, references and copying",
+  "cards": [
+    {
+      "id": "var-loop",
+      "front": "What does this print?",
+      "code": "for (var i = 0; i < 3; i++) {\n  setTimeout(() => console.log(i), 0);\n}",
+      "back": "3\n3\n3\n\nWhy: var gives the loop one shared i. The callbacks run after the loop has ended, when i is 3. let creates a new i for each iteration.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "separate-counters",
+      "front": "What does this print?",
+      "code": "function counter() {\n  let n = 0;\n  return () => ++n;\n}\nconst a = counter();\nconst b = counter();\na();\na();\nconsole.log(a(), b());",
+      "back": "3 1\n\nWhy: Each call to counter() creates a new n. a and b close over different variables.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "closure-live-value",
+      "front": "What does this print?",
+      "code": "let level = 'info';\nconst log = () => level;\nlevel = 'debug';\nconsole.log(log());",
+      "back": "debug\n\nWhy: A closure keeps the variable itself, not a copy of its value at the time the function was created.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "reassign-parameter",
+      "front": "What does this print?",
+      "code": "function change(user) {\n  user.name = 'Meera';\n  user = { name: 'Ravi' };\n}\nconst u = { name: 'Asha' };\nchange(u);\nconsole.log(u.name);",
+      "back": "Meera\n\nWhy: The function gets a copy of the reference. Changing the object through it is visible outside, but reassigning the parameter only changes the local variable.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "shallow-copy",
+      "front": "What does this print?",
+      "code": "const a = { n: 1, tags: ['x'] };\nconst b = { ...a };\nb.n = 2;\nb.tags.push('y');\nconsole.log(a.n, a.tags.length);",
+      "back": "1 2\n\nWhy: Spread copies one level only. n is copied, but both objects point to the same tags array. structuredClone(a) makes a deep copy.",
+      "check": {
+        "kind": "print"
+      }
+    }
+  ]
+}

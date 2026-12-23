@@ -1,0 +1,60 @@
+{
+  "deck": "js-event-loop",
+  "topic": "JS: event loop and async errors",
+  "cards": [
+    {
+      "id": "micro-before-macro",
+      "front": "What does this print?",
+      "code": "console.log('A');\nsetTimeout(() => console.log('B'), 0);\nPromise.resolve().then(() => console.log('C'));\nconsole.log('D');",
+      "back": "A\nD\nC\nB\n\nWhy: Synchronous code runs first. Then all microtasks (promise callbacks) run, and only then the next timer.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "await-splits",
+      "front": "What does this print?",
+      "code": "async function f() {\n  console.log(1);\n  await null;\n  console.log(2);\n}\nf();\nconsole.log(3);",
+      "back": "1\n3\n2\n\nWhy: An async function runs synchronously until its first await. The rest continues in a microtask, after the current code finishes.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "next-tick",
+      "front": "What does this print in Node (CommonJS file)?",
+      "code": "Promise.resolve().then(() => console.log('promise'));\nprocess.nextTick(() => console.log('tick'));\nconsole.log('sync');",
+      "back": "sync\ntick\npromise\n\nWhy: In a CommonJS file, Node empties the process.nextTick queue before the promise microtask queue once the main script ends.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "missing-await",
+      "front": "What does this print?",
+      "code": "async function fail() { throw new Error('boom'); }\nasync function run() {\n  try {\n    return fail();\n  } catch (e) {\n    return 'caught inside';\n  }\n}\nrun().then(console.log, (e) => console.log('caught outside: ' + e.message));",
+      "back": "caught outside: boom\n\nWhy: return fail() hands back the promise without waiting, so the try block has already ended when it rejects. Use return await fail() to catch it inside.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "foreach-async",
+      "front": "What does this print?",
+      "code": "const wait = (ms) => new Promise((r) => setTimeout(r, ms));\nasync function run() {\n  [1, 2].forEach(async (n) => {\n    await wait(5);\n    console.log(n);\n  });\n  console.log('done');\n}\nrun();",
+      "back": "done\n1\n2\n\nWhy: forEach ignores the promises its callback returns, so nothing waits. Use for...of with await, or await Promise.all(items.map(...)).",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "catch-recovers",
+      "front": "What does this print?",
+      "code": "Promise.reject(new Error('x'))\n  .catch(() => 'default')\n  .then((v) => console.log('then ' + v))\n  .catch(() => console.log('second catch'));",
+      "back": "then default\n\nWhy: catch returns a new promise. Because its handler returned normally, that promise is fulfilled and the chain continues with the returned value.",
+      "check": {
+        "kind": "print"
+      }
+    }
+  ]
+}

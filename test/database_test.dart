@@ -65,6 +65,8 @@ void main() {
       raw.execute('DROP TABLE $t');
     }
     raw
+      ..execute('ALTER TABLE study_cards DROP COLUMN code')
+      ..execute('ALTER TABLE study_cards DROP COLUMN deck_key')
       ..userVersion = 2
       ..close();
 
@@ -76,6 +78,27 @@ void main() {
     await db.setWatchState('k', '1');
     await db.setWatchState('k', '2');
     expect(await db.watchState('k'), '2');
+    await db.close();
+  });
+
+  test('version 3 databases keep their cards and review history', () async {
+    final file = File('${dir.path}/v3.sqlite');
+    final old = AppDatabase(NativeDatabase(file));
+    final id = await old.into(old.studyCards).insert(
+        StudyCardsCompanion.insert(topic: 't', front: 'f', back: 'b', stability: const Value(3.25), reps: const Value(2)));
+    await old.into(old.cardReviews).insert(
+        CardReviewsCompanion.insert(cardId: id, rating: 3, elapsedDays: 1.5, intervalMinutes: 10));
+    await old.close();
+    sqlite3.open(file.path)
+      ..execute('ALTER TABLE study_cards DROP COLUMN code')
+      ..execute('ALTER TABLE study_cards DROP COLUMN deck_key')
+      ..userVersion = 3
+      ..close();
+
+    final db = AppDatabase(NativeDatabase(file));
+    final card = await db.select(db.studyCards).getSingle();
+    expect((card.front, card.stability, card.reps, card.code, card.deckKey), ('f', 3.25, 2, null, null));
+    expect((await db.select(db.cardReviews).getSingle()).cardId, id);
     await db.close();
   });
 
@@ -121,6 +144,21 @@ void main() {
       await expectLater(backup.restore(damaged, 'correct horse'), throwsA(isA<BackupException>()));
       await expectLater(backup.restore(Uint8List(10), 'correct horse'), throwsA(isA<BackupException>()));
       expect((await to.select(to.messages).getSingle()).content, 'keep');
+    });
+
+    test('a version 3 backup restores into version 4', () async {
+      await from.into(from.studyCards).insert(
+          StudyCardsCompanion.insert(topic: 't', front: 'f', back: 'b', stability: const Value(3.25)));
+      final data = jsonDecode(await BackupService(from).exportJson()) as Map<String, dynamic>;
+      data['schema'] = 3;
+      for (final row in (data['tables'] as Map)['study_cards'] as List) {
+        (row as Map)
+          ..remove('code')
+          ..remove('deck_key');
+      }
+      await BackupService(to).importJson(jsonEncode(data));
+      final card = await to.select(to.studyCards).getSingle();
+      expect((card.front, card.stability, card.code), ('f', 3.25, null));
     });
 
     test('a backup that fails half way is rolled back', () async {

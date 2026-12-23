@@ -211,11 +211,14 @@ class JobRunner {
       await Notifier.show(
         900000 + card.id,
         '🧠 ${card.topic}',
-        '${card.front}\n\nTap to see the answer.',
+        '${card.plainFront}\n\nTap to see the ${card.hasCode ? 'code' : 'answer'}.',
         payload: 'card:${card.id}',
+        // A code question can't be answered without seeing the code.
         actions: [
-          Notifier.action(Notifier.cardAgain, 'Forgot'),
-          Notifier.action(Notifier.cardGood, 'Got it'),
+          if (!card.hasCode) ...[
+            Notifier.action(Notifier.cardAgain, 'Forgot'),
+            Notifier.action(Notifier.cardGood, 'Got it'),
+          ],
         ],
       );
       return 'card ${card.id}';

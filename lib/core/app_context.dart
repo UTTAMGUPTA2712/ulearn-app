@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
+
 import 'agent/agent.dart';
 import 'db/database.dart';
 import 'google/google_services.dart';
+import 'interview/drill_service.dart';
 import 'interview/interview_service.dart';
 import 'learning/learning_service.dart';
 import 'learning/lesson_service.dart';
@@ -13,6 +16,10 @@ import 'secure/secrets.dart';
 class AppContext {
   AppContext._(this.db, this.gemini, this.settings);
 
+  /// With a stand-in for Gemini.
+  @visibleForTesting
+  AppContext.withClient(this.db, this.gemini, this.settings);
+
   final AppDatabase db;
   final GeminiClient gemini;
   final ModelSettings settings;
@@ -22,6 +29,7 @@ class AppContext {
   late final LearningService learning = LearningService(db, this);
   late final LessonService lessons = LessonService(this);
   late final InterviewService interviews = InterviewService(this);
+  late final DrillService drills = DrillService(this);
   late final GoogleServices google = GoogleServices();
   late final Agent agent = Agent(this);
 

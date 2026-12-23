@@ -1,0 +1,105 @@
+{
+  "deck": "typescript",
+  "topic": "TypeScript: generics, keyof, narrowing and mapped types",
+  "cards": [
+    {
+      "id": "keyof",
+      "front": "What is K?",
+      "code": "interface User { id: number; name: string }\ntype K = keyof User;",
+      "back": "'id' | 'name'\n\nWhy: keyof gives a union of the property names as literal types, not string.",
+      "check": {
+        "kind": "type",
+        "target": "K"
+      }
+    },
+    {
+      "id": "keyof-typeof",
+      "front": "What is Color?",
+      "code": "const colors = { red: '#f00', blue: '#00f' };\ntype Color = keyof typeof colors;",
+      "back": "'red' | 'blue'\n\nWhy: colors is a value, so typeof first gets its type. keyof then takes the names of its keys.",
+      "check": {
+        "kind": "type",
+        "target": "Color"
+      }
+    },
+    {
+      "id": "array-to-union",
+      "front": "What is Role?",
+      "code": "const roles = ['admin', 'user'] as const;\ntype Role = (typeof roles)[number];",
+      "back": "'admin' | 'user'\n\nWhy: as const keeps the literal types. Indexing with number gives the type of any element. Without as const, Role would be string.",
+      "check": {
+        "kind": "type",
+        "target": "Role"
+      }
+    },
+    {
+      "id": "narrow-typeof-object",
+      "front": "What is R?",
+      "code": "function pick(x: string | string[] | null) {\n  if (typeof x === 'object') return x;\n  throw new Error('no');\n}\ntype R = ReturnType<typeof pick>;",
+      "back": "string[] | null\n\nWhy: typeof null is 'object', and TypeScript knows it. Check x !== null as well to be left with the array.",
+      "check": {
+        "kind": "type",
+        "target": "R"
+      }
+    },
+    {
+      "id": "key-remap",
+      "front": "What is Names?",
+      "code": "type Getters<T> = {\n  [K in keyof T as `get${Capitalize<string & K>}`]: () => T[K];\n};\ntype Names = keyof Getters<{ name: string; age: number }>;",
+      "back": "'getName' | 'getAge'\n\nWhy: as in a mapped type renames each key. Here a template literal type builds the new name.",
+      "check": {
+        "kind": "type",
+        "target": "Names"
+      }
+    },
+    {
+      "id": "union-error",
+      "front": "Which line is a type error?",
+      "code": "type Shape =\n  | { kind: 'circle'; r: number }\n  | { kind: 'square'; side: number };\nfunction area(s: Shape): number {\n  if (s.kind === 'circle') return 3.14 * s.r ** 2;\n  return s.r ** 2;\n}",
+      "back": "Line 6\n\nWhy: After the check returns, s can only be the square, which has side but no r. The kind field lets TypeScript narrow the union.",
+      "check": {
+        "kind": "ts-error"
+      }
+    },
+    {
+      "id": "partial",
+      "front": "Write Partial: what goes inside?",
+      "code": "type MyPartial<T> = {\n  ____\n};",
+      "back": "[K in keyof T]?: T[K]\n\nWhy: The mapped type goes over every key and ? makes each one optional. T[K] keeps the original property type.",
+      "check": {
+        "kind": "ts-fill",
+        "test": "type _T = { a: number; b: string }; const _c: _Eq<MyPartial<_T>, Partial<_T>> = true;"
+      }
+    },
+    {
+      "id": "pick",
+      "front": "Write Pick: limit K.",
+      "code": "type MyPick<T, K extends ____> = {\n  [P in K]: T[P];\n};",
+      "back": "keyof T\n\nWhy: Without this constraint, T[P] is an error, because P might not be a key of T.",
+      "check": {
+        "kind": "ts-fill",
+        "test": "type _T = { a: number; b: string }; const _c: _Eq<MyPick<_T, 'a'>, Pick<_T, 'a'>> = true;\n// @ts-expect-error\ntype _Bad = MyPick<_T, 'z'>;"
+      }
+    },
+    {
+      "id": "generic-get",
+      "front": "Declare the second type parameter.",
+      "code": "function get<T, ____>(obj: T, key: K): T[K] {\n  return obj[key];\n}",
+      "back": "K extends keyof T\n\nWhy: It accepts only real keys, and the return type depends on which key was passed.",
+      "check": {
+        "kind": "ts-fill",
+        "test": "const _n: number = get({ a: 1, b: 'x' }, 'a');\n// @ts-expect-error\nget({ a: 1 }, 'z');"
+      }
+    },
+    {
+      "id": "type-guard",
+      "front": "Write the return type, so callers get narrowing.",
+      "code": "function isString(x: unknown): ____ {\n  return typeof x === 'string';\n}",
+      "back": "x is string\n\nWhy: A type predicate tells the compiler what a true result means. With boolean as the return type, x would stay unknown for the caller.",
+      "check": {
+        "kind": "ts-fill",
+        "test": "declare const _u: unknown; if (isString(_u)) { const _s: string = _u; }"
+      }
+    }
+  ]
+}

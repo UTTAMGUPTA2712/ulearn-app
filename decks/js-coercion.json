@@ -1,0 +1,42 @@
+{
+  "deck": "js-coercion",
+  "topic": "JS: coercion",
+  "cards": [
+    {
+      "id": "plus-minus",
+      "front": "What does this print?",
+      "code": "console.log('5' + 3, '5' - 3);\nconsole.log(1 + 2 + '3');",
+      "back": "53 2\n33\n\nWhy: + joins strings if either side is a string, while - always converts to numbers. Evaluation goes left to right, so 1 + 2 is added before joining with \"3\".",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "null-compare",
+      "front": "What does this print?",
+      "code": "console.log(null == 0, null >= 0);\nconsole.log(null == undefined);",
+      "back": "false true\ntrue\n\nWhy: == treats null as equal only to null and undefined. >= converts null to the number 0, so 0 >= 0 is true.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "nan",
+      "front": "What does this print?",
+      "code": "console.log(NaN === NaN);\nconsole.log([NaN].includes(NaN), [NaN].indexOf(NaN));\nconsole.log(typeof NaN);",
+      "back": "false\ntrue -1\nnumber\n\nWhy: NaN is not equal to itself. indexOf uses ===, so it misses NaN, but includes uses SameValueZero, which matches it. Test with Number.isNaN.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "empty-array",
+      "front": "What does this print?",
+      "code": "console.log([] == false);\nconsole.log([] ? 'truthy' : 'falsy');",
+      "back": "true\ntruthy\n\nWhy: With ==, [] becomes \"\" and then 0, and false becomes 0. In a condition nothing is compared: every object, including an empty array, is truthy.",
+      "check": {
+        "kind": "print"
+      }
+    }
+  ]
+}

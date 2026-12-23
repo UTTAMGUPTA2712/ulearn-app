@@ -1,6 +1,10 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
+  errors:
+    # Flutter is moving Material to the separate material_ui package, which flags every
+    # flutter/material.dart import. Remove this after migrating.
+    deprecated_member_use: ignore
   exclude:
     - "**/*.g.dart"
     - build/**

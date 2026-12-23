@@ -1,8 +1,13 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_context.dart';
 import '../../core/db/database.dart';
+import '../../core/learning/deck.dart';
 import '../../core/learning/learning_service.dart';
+import '../interview/drill_screen.dart';
 import '../interview/interview_screens.dart';
 import 'course_screen.dart';
 import 'quiz_screen.dart';
@@ -18,7 +23,7 @@ class LearnScreen extends StatefulWidget {
 }
 
 class _LearnScreenState extends State<LearnScreen> {
-  late final Stream<List<StudyCard>> _cards = widget.ctx.learning.watchAll();
+  late final _cards = widget.ctx.learning.watchProgress();
   late final Stream<List<Lesson>> _lessons = widget.ctx.lessons.watchAll();
   late Future<int> _streak = _learning.streakDays();
 
@@ -65,6 +70,24 @@ class _LearnScreenState extends State<LearnScreen> {
     }
   }
 
+  Future<void> _importDeck() async {
+    final messenger = ScaffoldMessenger.of(context);
+    String message;
+    try {
+      final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['json']);
+      if (file == null) return;
+      final r = await _learning.importDeck(utf8.decode(await file.readAsBytes()));
+      message = '${file.name}: ${r.added} cards added, ${r.updated} updated';
+    } on DeckException catch (e) {
+      message = 'Nothing imported. $e';
+    } on FormatException {
+      message = 'Nothing imported. This is not a text file.';
+    } catch (e) {
+      message = 'Nothing imported. $e';
+    }
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _deleteTopic(String topic) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -89,13 +112,21 @@ class _LearnScreenState extends State<LearnScreen> {
       appBar: AppBar(
         title: const Text('Learn'),
         actions: [
+          IconButton(
+            tooltip: 'Import deck',
+            icon: const Icon(Icons.upload_file),
+            onPressed: _importDeck,
+          ),
           FutureBuilder<int>(
             future: _streak,
             builder: (_, snap) => Padding(
               padding: const EdgeInsets.only(right: 12),
-              child: Chip(
-                avatar: const Icon(Icons.local_fire_department, size: 18),
-                label: Text('${snap.data ?? 0} day streak'),
+              child: Tooltip(
+                message: '${snap.data ?? 0} day streak',
+                child: Chip(
+                  avatar: const Icon(Icons.local_fire_department, size: 18),
+                  label: Text('${snap.data ?? 0}'),
+                ),
               ),
             ),
           ),
@@ -106,11 +137,14 @@ class _LearnScreenState extends State<LearnScreen> {
         icon: const Icon(Icons.auto_awesome),
         label: const Text('New topic'),
       ),
-      body: StreamBuilder<List<StudyCard>>(
+      body: StreamBuilder<({List<StudyCard> cards, int newLeft})>(
         stream: _cards,
         builder: (context, snap) {
-          final topics = LearningService.summarise(snap.data ?? const [], DateTime.now());
-          final dueTotal = topics.fold<int>(0, (sum, t) => sum + t.due);
+          final cards = snap.data?.cards ?? const <StudyCard>[];
+          final newLeft = snap.data?.newLeft ?? 0;
+          final now = DateTime.now();
+          final topics = LearningService.summarise(cards, now, newLeft: newLeft);
+          final dueTotal = LearningService.countDue(cards, now, newLeft: newLeft);
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
             children: [
@@ -145,6 +179,17 @@ class _LearnScreenState extends State<LearnScreen> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => InterviewsScreen(ctx: widget.ctx),
+                  )),
+                ),
+              ),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.code),
+                  title: const Text('Code drills'),
+                  subtitle: const Text('One snippet, a few questions, about 10 minutes'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => DrillScreen(ctx: widget.ctx),
                   )),
                 ),
               ),

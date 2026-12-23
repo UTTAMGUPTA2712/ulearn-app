@@ -1,0 +1,7 @@
+{
+  "name": "ulearn-tools",
+  "private": true,
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  }
+}

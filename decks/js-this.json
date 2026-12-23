@@ -1,0 +1,69 @@
+{
+  "deck": "js-this",
+  "topic": "JS: this, new and prototypes",
+  "cards": [
+    {
+      "id": "bind-then-call",
+      "front": "What does this print?",
+      "code": "function f() { return this.name; }\nconst b = f.bind({ name: 'Ravi' });\nconsole.log(b.call({ name: 'Meera' }));",
+      "back": "Ravi\n\nWhy: bind is permanent. call can't change the this of a bound function.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "lost-method",
+      "front": "What does this print?",
+      "code": "'use strict';\nconst user = {\n  name: 'Asha',\n  hello() { return this === undefined ? 'no this' : this.name; },\n};\nconst hello = user.hello;\nconsole.log(user.hello());\nconsole.log(hello());",
+      "back": "Asha\nno this\n\nWhy: this comes from how a function is called, not where it is defined. A plain call has no object before the dot, so in strict mode this is undefined.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "arrow-in-method",
+      "front": "What does this print?",
+      "code": "const team = {\n  name: 'Core',\n  members: ['A', 'B'],\n  list() { return this.members.map((m) => m + '@' + this.name); },\n};\nconsole.log(team.list().join(' '));",
+      "back": "A@Core B@Core\n\nWhy: An arrow function has no this of its own. It uses the this of list(), which is team. With a regular function callback, this would not be team.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "new-returns-object",
+      "front": "What does this print?",
+      "code": "function A() { this.x = 1; return { x: 2 }; }\nfunction B() { this.x = 1; return 2; }\nconsole.log(new A().x, new B().x);",
+      "back": "2 1\n\nWhy: If a constructor returns an object, new gives you that object. A returned primitive is ignored and you get the new instance.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "shadowing",
+      "front": "What does this print?",
+      "code": "const base = { count: 1 };\nconst child = Object.create(base);\nchild.count++;\nconsole.log(child.count, base.count);",
+      "back": "2 1\n\nWhy: Reading child.count finds 1 on the prototype. Writing creates an own property on child, so base is untouched.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "shared-array",
+      "front": "What does this print?",
+      "code": "function Cart() {}\nCart.prototype.items = [];\nconst a = new Cart();\nconst b = new Cart();\na.items.push('pen');\nconsole.log(b.items.length);",
+      "back": "1\n\nWhy: push changes the one array stored on the prototype, which every instance shares. No own property is created, because nothing is assigned to a.items. Create the array in the constructor instead.",
+      "check": {
+        "kind": "print"
+      }
+    },
+    {
+      "id": "late-prototype",
+      "front": "What does this print?",
+      "code": "function Dog() {}\nconst old = new Dog();\nDog.prototype = { bark() { return 'woof'; } };\nconst fresh = new Dog();\nconsole.log(typeof old.bark, typeof fresh.bark);\nconsole.log(old instanceof Dog);",
+      "back": "undefined function\nfalse\n\nWhy: An object's prototype is set when new runs. Replacing Dog.prototype later affects only new instances, and instanceof checks the current Dog.prototype.",
+      "check": {
+        "kind": "print"
+      }
+    }
+  ]
+}

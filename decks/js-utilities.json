@@ -1,0 +1,94 @@
+{
+  "deck": "js-utilities",
+  "topic": "JS: write it from memory",
+  "cards": [
+    {
+      "id": "debounce-clear",
+      "front": "debounce: which line makes it wait for a pause?",
+      "code": "function debounce(fn, ms) {\n  let timer;\n  return function (...args) {\n    ____\n    timer = setTimeout(() => fn.apply(this, args), ms);\n  };\n}",
+      "back": "clearTimeout(timer);\n\nWhy: Each call cancels the previous timer, so fn runs only after ms with no new calls.",
+      "check": {
+        "kind": "fill",
+        "test": "const d = debounce((x) => console.log(x), 10); d(1); d(2); d(3);",
+        "prints": "3"
+      }
+    },
+    {
+      "id": "debounce-call",
+      "front": "debounce: call fn with the right this and arguments.",
+      "code": "function debounce(fn, ms) {\n  let timer;\n  return function (...args) {\n    clearTimeout(timer);\n    timer = setTimeout(() => ____, ms);\n  };\n}",
+      "back": "fn.apply(this, args)\n\nWhy: The arrow function keeps the this of the returned function, so a debounced method still works on its object.",
+      "check": {
+        "kind": "fill",
+        "test": "const o = { n: 'ok', go: debounce(function (a, b) { console.log(this.n, a, b); }, 5) }; o.go(1, 2);",
+        "prints": "ok 1 2"
+      }
+    },
+    {
+      "id": "throttle-guard",
+      "front": "throttle: skip calls that come too soon.",
+      "code": "function throttle(fn, ms) {\n  let last = -Infinity;\n  return function (...args) {\n    const now = Date.now();\n    ____\n    last = now;\n    return fn.apply(this, args);\n  };\n}",
+      "back": "if (now - last < ms) return;\n\nWhy: fn runs at most once every ms. Unlike debounce, the first call runs immediately and steady calls still get through.",
+      "check": {
+        "kind": "fill",
+        "test": "const t = throttle((x) => console.log(x), 50); t(1); t(2); setTimeout(() => t(3), 120);",
+        "prints": "1\n3"
+      }
+    },
+    {
+      "id": "throttle-remember",
+      "front": "throttle: which line is missing?",
+      "code": "function throttle(fn, ms) {\n  let last = -Infinity;\n  return function (...args) {\n    const now = Date.now();\n    if (now - last < ms) return;\n    ____\n    return fn.apply(this, args);\n  };\n}",
+      "back": "last = now;\n\nWhy: Without remembering when fn last ran, the check above never blocks a call.",
+      "check": {
+        "kind": "fill",
+        "test": "const t = throttle((x) => console.log(x), 1000); t(1); t(2);",
+        "prints": "1"
+      }
+    },
+    {
+      "id": "bind",
+      "front": "Write bind: what does the inner function return?",
+      "code": "Function.prototype.myBind = function (thisArg, ...preset) {\n  const fn = this;\n  return function (...args) {\n    return ____;\n  };\n};",
+      "back": "fn.apply(thisArg, [...preset, ...args])\n\nWhy: The preset arguments come first, then those of the call. The real bind also supports new, which this version does not.",
+      "check": {
+        "kind": "fill",
+        "test": "function f(a, b) { return this.n + a + b; } console.log(f.myBind({ n: 'x' }, 'y')('z'));",
+        "prints": "xyz"
+      }
+    },
+    {
+      "id": "all-store",
+      "front": "Promise.all: save one result.",
+      "code": "function promiseAll(items) {\n  return new Promise((resolve, reject) => {\n    const results = [];\n    let left = items.length;\n    if (left === 0) return resolve(results);\n    items.forEach((item, i) => {\n      Promise.resolve(item).then((value) => {\n        ____\n        if (--left === 0) resolve(results);\n      }, reject);\n    });\n  });\n}",
+      "back": "results[i] = value;\n\nWhy: Results must be in input order, not in the order they finish, so push would be wrong.",
+      "check": {
+        "kind": "fill",
+        "test": "\nconst later = (v, ms) => new Promise((r) => setTimeout(r, ms, v));\npromiseAll([later('a', 20), later('b', 5), 'c']).then((r) => console.log(r.join(' ')));",
+        "prints": "a b c"
+      }
+    },
+    {
+      "id": "all-finish",
+      "front": "Promise.all: when is everything done?",
+      "code": "function promiseAll(items) {\n  return new Promise((resolve, reject) => {\n    const results = [];\n    let left = items.length;\n    if (left === 0) return resolve(results);\n    items.forEach((item, i) => {\n      Promise.resolve(item).then((value) => {\n        results[i] = value;\n        if (____) resolve(results);\n      }, reject);\n    });\n  });\n}",
+      "back": "--left === 0\n\nWhy: Count the promises that finished. results.length is not reliable: setting results[2] first already makes the length 3.",
+      "check": {
+        "kind": "fill",
+        "test": "\nconst later = (v, ms) => new Promise((r) => setTimeout(r, ms, v));\npromiseAll([later('a', 20), later('b', 5), 'c']).then((r) => console.log(r.join(' ')));",
+        "prints": "a b c"
+      }
+    },
+    {
+      "id": "all-plain-values",
+      "front": "Promise.all: handle items that may not be promises.",
+      "code": "function promiseAll(items) {\n  return new Promise((resolve, reject) => {\n    const results = [];\n    let left = items.length;\n    if (left === 0) return resolve(results);\n    items.forEach((item, i) => {\n      ____.then((value) => {\n        results[i] = value;\n        if (--left === 0) resolve(results);\n      }, reject);\n    });\n  });\n}",
+      "back": "Promise.resolve(item)\n\nWhy: Promise.all accepts plain values too. Promise.resolve wraps them and returns native promises unchanged.",
+      "check": {
+        "kind": "fill",
+        "test": "\nconst later = (v, ms) => new Promise((r) => setTimeout(r, ms, v));\npromiseAll([later('a', 20), later('b', 5), 'c']).then((r) => console.log(r.join(' ')));",
+        "prints": "a b c"
+      }
+    }
+  ]
+}

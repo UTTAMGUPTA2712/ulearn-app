@@ -105,6 +105,13 @@ class StudyCards extends Table {
   TextColumn get topic => text()();
   TextColumn get front => text()();
   TextColumn get back => text()();
+
+  /// A snippet shown under the question; `____` marks a gap to fill in.
+  /// Null for a normal card.
+  TextColumn get code => text().nullable()();
+
+  /// `deck/id` for cards imported from a deck file, otherwise null.
+  TextColumn get deckKey => text().nullable()();
   DateTimeColumn get due => dateTime().withDefault(currentDateAndTime)();
   RealColumn get stability => real().withDefault(const Constant(0))();
   RealColumn get difficulty => real().withDefault(const Constant(0))();
@@ -198,7 +205,7 @@ class AppDatabase extends _$AppDatabase {
   static final AppDatabase instance = AppDatabase();
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -213,6 +220,10 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(watchStates);
             await m.createTable(interviews);
             await m.createTable(interviewTurns);
+          }
+          if (from < 4) {
+            await m.addColumn(studyCards, studyCards.code);
+            await m.addColumn(studyCards, studyCards.deckKey);
           }
         },
       );

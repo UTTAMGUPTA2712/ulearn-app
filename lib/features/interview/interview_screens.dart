@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_context.dart';
 import '../../core/db/database.dart';
 import '../../core/interview/interview_service.dart';
+import '../common/code_text.dart';
 import 'interview_session_screen.dart';
 
 /// Past mock interviews, and the way into a new one.
@@ -285,11 +286,12 @@ class ReportScreen extends StatelessWidget {
               leading: CircleAvatar(child: Text('${a.score}')),
               title: Text(a.question),
               children: [
+                if (a.code != null) ...[CodeBlock(a.code!), const SizedBox(height: 12)],
                 Text(a.feedback),
                 const SizedBox(height: 12),
-                Text('A stronger answer', style: text.labelLarge),
+                Text(report.reference ? 'Reference answer' : 'A stronger answer', style: text.labelLarge),
                 const SizedBox(height: 4),
-                SelectableText(a.betterAnswer),
+                FencedText(a.betterAnswer),
               ],
             ),
         ],
