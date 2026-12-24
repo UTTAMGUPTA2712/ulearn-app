@@ -1,5 +1,5 @@
 name: ulearn_app
-description: Personal AI assistant, scheduler, teacher and coach powered by your own Gemini API key. Local-only (SQLite), no backend.
+description: Your phone asks, you remember. Small questions as notifications, short lessons and interview practice.
 publish_to: 'none'
 version: 0.1.0+1
 

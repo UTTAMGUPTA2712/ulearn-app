@@ -81,7 +81,7 @@ class SettingsScreen extends StatelessWidget {
           const ListTile(
             leading: Icon(Icons.battery_alert_outlined),
             title: Text('Allow background running'),
-            subtitle: Text('Android Settings → Apps → Ulearn → Battery → Unrestricted. '
+            subtitle: Text('Android Settings → Apps → LearnKnock → Battery → Unrestricted. '
                 'Xiaomi/OnePlus/Samsung etc. need extra steps: see dontkillmyapp.com'),
           ),
           const Divider(),

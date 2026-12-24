@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'notification_actions.dart';
@@ -30,7 +31,7 @@ class Notifier {
     if (_ready) return;
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings('@drawable/ic_stat_mark'),
       ),
       onDidReceiveNotificationResponse: _onResponse,
       onDidReceiveBackgroundNotificationResponse: notificationActionBackground,
@@ -62,6 +63,18 @@ class Notifier {
     await android?.requestExactAlarmsPermission();
   }
 
+  /// Whether Android lets this app show notifications. True if that can't be found out.
+  static Future<bool> allowed() async {
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      return await android?.areNotificationsEnabled() ?? true;
+    } catch (e) {
+      debugPrint('notification check failed: $e');
+      return true;
+    }
+  }
+
   static AndroidNotificationAction action(String id, String label) =>
       AndroidNotificationAction(id, label, cancelNotification: true);
 
@@ -81,7 +94,7 @@ class Notifier {
         android: AndroidNotificationDetails(
           _channelId,
           _channelName,
-          channelDescription: 'Reminders, nudges, news alerts and cards',
+          channelDescription: 'Questions and reminders',
           importance: Importance.high,
           priority: Priority.high,
           styleInformation: BigTextStyleInformation(body),

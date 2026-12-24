@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ulearn_app/core/agent/quick_replies.dart';
-import 'package:ulearn_app/core/google/google_services.dart';
 import 'package:ulearn_app/core/suggestions.dart';
 
 void main() {
@@ -20,14 +19,5 @@ void main() {
     expect(splitQuickReplies('OPTIONS: A | B').text, 'Pick one:');
     const plain = 'You have two options: wait or go.';
     expect(splitQuickReplies(plain), (text: plain, options: const <String>[]));
-  });
-
-  test('every listed stock has a usable symbol', () {
-    for (final s in stocks) {
-      expect(GoogleServices.isValidSymbol(stockSymbol(s)), isTrue, reason: s);
-    }
-    expect(stockSymbol('nse:infy'), 'NSE:INFY');
-    expect(stockQuery('Apple (NASDAQ:AAPL)'), 'Apple stock');
-    expect(stockQuery('RBI repo rate'), 'RBI repo rate');
   });
 }

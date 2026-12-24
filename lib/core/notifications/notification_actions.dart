@@ -21,6 +21,9 @@ void notificationActionBackground(NotificationResponse response) {
 
 const snoozeMinutes = 10;
 
+/// Added to the card id, so the answer doesn't replace another notification.
+const answerNotificationId = 500000000;
+
 Future<void> handleNotificationAction(String action, String? payload) async {
   try {
     WidgetsFlutterBinding.ensureInitialized();
@@ -32,7 +35,13 @@ Future<void> handleNotificationAction(String action, String? payload) async {
 
     switch (action) {
       case Notifier.cardAgain:
-        await LearningService(db).review(id, Rating.again);
+        final learning = LearningService(db);
+        await learning.review(id, Rating.again);
+        // Forgetting is the moment to learn it, so show the answer.
+        final card = await learning.card(id);
+        if (card != null) {
+          await Notifier.show(answerNotificationId + id, card.plainFront, card.back, payload: 'card:$id');
+        }
       case Notifier.cardGood:
         await LearningService(db).review(id, Rating.good);
       case Notifier.jobSnooze:

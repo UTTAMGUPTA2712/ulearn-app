@@ -1,19 +1,23 @@
-# Ulearn
+# LearnKnock
 
-A personal AI assistant for Android that runs entirely on your phone. It uses **your own Gemini API key**, keeps all of its memory in a **local SQLite database**, and talks only to Google. There is no backend server and no other database.
+<img src="docs/brand/mark.svg" width="96" alt="LearnKnock logo: an L with a notification dot">
+
+**Your phone asks. You remember.** Choose what to learn and when. Small questions arrive as notifications, and hard ones come back sooner. For any topic, and for interview practice.
+
+It runs on your phone and also handles reminders and everyday questions. It uses **your own Gemini API key**, keeps all of its memory in a **local SQLite database**, and talks only to Google. There is no backend server and no other database.
 
 What it does:
 
 - **Setup bot:** a chat-based onboarding that learns who you are.
-- **Learn tab:** AI-written flashcards, spaced-repetition review, quizzes, streaks.
+- **Today:** questions that are ready, the next knock, your topics, lessons, quizzes and practice interviews.
+- **Knocks:** questions sent as notifications at the times you choose.
 - **Web search and scraping:** answers questions with sources, and reads pages for you.
-- **Scheduler that runs in the background:** reminders, recurring AI tasks, news watching.
-- **Market news alerts:** tells you when a headline could move your stocks.
+- **Scheduler that runs in the background:** reminders, recurring AI tasks, web page watching.
 - **Teacher and guide:** lessons, quizzes, flashcards, daily quick facts at your intervals.
 - **Wellness nudges:** "go for a walk", water, stretch.
 - **Life memory:** learns from everything you say; newer information replaces older.
 - **Mock interviewer:** voice interviews with feedback.
-- **Gmail assistant:** summaries, search, drafts, triage.
+- **Email drafts:** writes an email and opens it in your own email app, where you press Send.
 
 ---
 
@@ -58,14 +62,13 @@ The `android/` project is part of the repo, already set up (core library desugar
 1. Get a Gemini API key at https://aistudio.google.com/apikey.
 2. Paste it into the setup screen, tap **Check key**, choose a chat model and a fast model, then tap **Save & start**.
 3. Allow notifications.
-4. The setup bot starts asking you questions in Chat.
-5. Turn off battery optimisation for Ulearn: Settings → Apps → Ulearn → Battery → Unrestricted. Phones from Xiaomi, OnePlus, Samsung and others need extra steps; see https://dontkillmyapp.com.
+4. On **Today**, pick what to learn and when to knock. In **Ask**, the setup bot gets to know you.
+5. Turn off battery optimisation for LearnKnock: Settings → Apps → LearnKnock → Battery → Unrestricted. Phones from Xiaomi, OnePlus, Samsung and others need extra steps; see https://dontkillmyapp.com.
 
 ### 4. Install it as a personal app (sideload, not the Play Store)
 
 ```bash
-flutter build apk --release
-adb install build/app/outputs/flutter-apk/app-release.apk
+tool/release.sh   # puts LearnKnock-<version>.apk on the Desktop
 ```
 
 Sideloading means the Play Store's rules on exact alarms and battery exemptions don't apply to you.
@@ -74,7 +77,7 @@ The release build is signed with this computer's debug key. Building on another 
 
 ### 5. Import the starter decks (optional)
 
-`decks/` holds 40 JavaScript and TypeScript interview cards. Copy the files to the phone, then use the upload button at the top of the **Learn** tab, one file at a time:
+`decks/` holds 40 JavaScript and TypeScript interview cards. Copy the files to the phone, then use **Me → Import questions**, one file at a time:
 
 ```bash
 adb push decks/ /sdcard/Download/
@@ -82,17 +85,17 @@ adb push decks/ /sdcard/Download/
 
 Importing a changed deck again updates its cards and keeps your review progress. `node tool/check_decks.mjs` (after `npm install --prefix tool`) runs every card's code and compares it with the answer.
 
-### 6. Google setup (optional: Gmail, Calendar, Tasks, Drive backup, price alerts)
+### 6. Google setup (optional: Calendar, Tasks, Drive backup)
 
 The app has no built-in Google credentials. You register it once in your own free Cloud project:
 
 1. Go to https://console.cloud.google.com and create a project.
-2. In **APIs & Services → Library**, enable: Gmail API, Google Calendar API, Google Tasks API, Google Drive API, Google Sheets API.
+2. In **APIs & Services → Library**, enable: Google Calendar API, Google Tasks API, Google Drive API.
 3. In **OAuth consent screen**, choose **External**, fill in the app name and your email, and add your own address under **Test users**.
 4. In **Credentials → Create credentials → OAuth client ID**, choose **Android** and enter:
    - Package name: `com.ulearn.ulearn_app`
    - SHA-1: from `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`
-5. In the app: **Settings → Google account → Connect**.
+5. In the app: **Me → Settings → Google account → Connect**.
 
 There is no client ID to paste: Google recognises the app by its package name and signature.
 
@@ -109,21 +112,21 @@ There is no client ID to paste: Google recognises the app by its package name an
 | Tools: `remember`, `forget`, `create_schedule`, `list_schedules`, `delete_schedule`, `create_flashcards` | ✅ done |
 | Life memory: automatic fact extraction after every reply, replacement history, embeddings, memory screen | ✅ done |
 | Scheduler: exact alarms + 15-minute WorkManager safety net, time windows, weekdays, intervals, one-off jobs | ✅ done |
-| Job types: `reminder`, `nudge`, `llm_task`, `news_watch`, `card_drop` | ✅ done |
-| Market news pipeline (Google News RSS → skip already-seen → LLM impact score → alert) | ✅ done |
+| Job types: `reminder`, `nudge`, `llm_task`, `card_drop` | ✅ done |
 | Token usage log | ✅ done |
 | Unit tests for the next-run calculation | ✅ done |
-| Learn tab: topics, due count, streak, AI-generated flashcards (beginner / mid / advanced) | ✅ done |
+| Today tab: topics, questions ready, streak, next knock, AI-generated flashcards (beginner / mid / advanced) | ✅ done |
 | Flashcard review with FSRS spaced repetition (Again / Hard / Good / Easy, with the next interval shown on each button) | ✅ done |
 | AI quizzes (multiple choice, focused on cards you keep forgetting); missed questions become cards; scores saved to memory | ✅ done |
 | Notification buttons: cards → Forgot / Got it (graded without opening the app); reminders → Done / Snooze 10 min | ✅ done |
 | Tapping a card notification opens that card with its answer | ✅ done |
 | Unit tests for FSRS and streaks | ✅ done |
 | Courses: a syllabus per topic, lessons written on first open, flashcards from each lesson | ✅ done |
-| Job types: `page_watch`, `market_summary`, `price_alert`, `briefing`, `backup` | ✅ done |
+| Job types: `page_watch`, `briefing`, `backup` | ✅ done |
 | Voice: dictation and read-aloud in chat and lessons | ✅ done |
 | Mock interviews: live voice (Gemini Live) or turn by turn, with a scored report | ✅ done, live voice not yet tried with a real key |
-| Gmail / Calendar / Tasks in chat | ✅ done, not yet tried with a real account |
+| Email drafts opened in your email app | ✅ done, not yet tried on a phone |
+| Calendar / Tasks in chat | ✅ done, not yet tried with a real account |
 | Encrypted database, app lock | ✅ done |
 | Encrypted Drive backup and restore | ✅ done, not yet tried with a real account |
 | Share from other apps, home-screen widget | ✅ done |
@@ -135,12 +138,10 @@ There is no client ID to paste: Google recognises the app by its package name an
 
 ## Two constraints that shape the design
 
-1. **Android can run your code in the background at set times. iOS mostly can't.** On Android, the app can wake at an exact time and run a job. iOS decides by itself when an app gets background time, so a job like "check stock news every 30 min" won't run reliably there. **This app is Android-first.** An iOS version would get reminders and content made in advance, but not live monitoring.
-2. **Google treats Gmail access as a "restricted" permission.** For your own use that's fine. Create a Google Cloud project, turn on the Gmail API, and either:
+1. **Android can run your code in the background at set times. iOS mostly can't.** On Android, the app can wake at an exact time and run a job. iOS decides by itself when an app gets background time, so a job like "check this page every 30 min" won't run reliably there. **This app is Android-first.** An iOS version would get reminders and content made in advance, but not live monitoring.
+2. **Reading or managing Gmail needs a "restricted" permission.** A public app would need Google's verification and a paid security audit. So LearnKnock doesn't ask for it: it opens a filled-in email in your own email app instead. Calendar and Tasks are "sensitive" permissions. For your own use, create a Google Cloud project and either:
    - leave the login screen in **Testing** mode (you may need to re-approve about once a week), or
    - publish it as an **unverified app** (you click past a warning once; capped at 100 users).
-
-   Releasing it to the public needs Google's verification and a paid security audit.
 
 Running with no server works. The phone talks straight to Google using your API key and your Google login.
 
@@ -156,15 +157,14 @@ Running with no server works. The phone talks straight to Google using your API 
 | Memory search | Embeddings stored in a column, similarity computed in Dart | Fast enough up to ~50k memories; switch to sqlite-vec if you outgrow it. |
 | Secrets | `flutter_secure_storage` | API key and model choices, kept in Android's secure key store. |
 | LLM | Gemini API called directly over HTTP (`dio`) | The old `google_generative_ai` package is deprecated. Firebase AI Logic needs a Firebase project and doesn't support a user-supplied key. |
-| Structured output | Gemini JSON mode with a schema | Memory updates, news scores and flashcards come back as JSON. |
+| Structured output | Gemini JSON mode with a schema | Memory updates and flashcards come back as JSON. |
 | Web search | Gemini's built-in `google_search` tool | Answers come with source links. |
 | Scraping | Gemini's `url_context` tool; later, `html` parsing and `flutter_inappwebview` (headless) for JavaScript-heavy pages | The headless browser only works while the app is open. |
-| News | Google News RSS (`news.google.com/rss/search?q=…`) | Free. The LLM only sees headlines it hasn't seen before. |
 | Embeddings | `gemini-embedding-001` (768 dimensions) | |
 | Scheduler | `android_alarm_manager_plus` (exact wake-ups) + `workmanager` (15-min safety net) | `flutter_foreground_task` will handle jobs longer than about a minute. |
 | Notifications | `flutter_local_notifications` | |
 | Voice | `speech_to_text` + `flutter_tts`; **Gemini Live API** over a WebSocket + `record` + `flutter_pcm_sound` for interviews | The live model is picked from the ones your key offers. |
-| Google account | `google_sign_in` + REST over `dio` | Gmail, Calendar, Tasks, Drive, Sheets |
+| Google account | `google_sign_in` + REST over `dio` | Calendar, Tasks, Drive |
 | Backup | `cryptography` | AES-256-GCM, key derived from your passphrase (PBKDF2). |
 | Extras | `file_picker`, `home_widget`, `local_auth` | Sharing from other apps is a few lines in `MainActivity.kt`. |
 
@@ -176,7 +176,7 @@ If you'll only ever use Android and know Kotlin, native Kotlin + Jetpack Compose
 
 ```
 PHONE
- UI ── Chat · Learn · Schedules · Memory · Settings   (later: Today · Interview · Inbox)
+ UI ── Today · Ask · Me   (Me leads to schedules, memory and settings)
   │
  Agent core ── builds prompt → calls Gemini → runs tool calls → repeats (max 6 steps)
   ├─ Memory service     facts + embeddings + replacement history
@@ -184,14 +184,14 @@ PHONE
   ├─ Learning service   FSRS reviews, card + quiz generation, courses, streaks
   ├─ Interviews         live voice or turn by turn, reports
   └─ Tools              web_search, read_url, remember, schedule_*, create_flashcards,
-                        learning_progress, create_syllabus, gmail_*,
+                        learning_progress, create_syllabus, open_email,
                         calendar_*, tasks_*
   │
  SQLite (drift)  ← the only database
 
 GOOGLE (the only outside services)
  Gemini API ── chat, search, URL reading, embeddings, Live voice
- Google APIs ── Gmail, Calendar, Tasks, Drive backup, Sheets
+ Google APIs ── Calendar, Tasks, Drive backup
 ```
 
 ### Agent loop (`lib/core/agent/agent.dart`)
@@ -204,7 +204,7 @@ Each request contains, in order:
 4. Your new message
 5. What it knows about you, the current time and what is set up
 
-Gemini either replies or asks to call a tool. The app runs the tool on the phone, sends the result back and repeats, up to 6 steps. Tools that act on your behalf (creating or deleting schedules, and later sending email) show a **confirm dialog** first.
+Gemini either replies or asks to call a tool. The app runs the tool on the phone, sends the result back and repeats, up to 6 steps. Tools that act on your behalf (such as creating or deleting schedules) show a **confirm dialog** first.
 
 What never changes comes first and what always changes comes last, so Gemini's automatic caching can discount the repeated start. It only applies to requests above a minimum size (4,096 tokens on current models), so mostly in longer chats. Settings shows how many input tokens came from the cache.
 
@@ -228,18 +228,8 @@ Many Gemini models won't let you use the built-in Google Search tool and your ow
   
   WorkManager runs `runDue()` every 15 minutes as a safety net. Alarms are set again after a reboot.
 - **No double runs:** each job is claimed with a conditional update (`WHERE next_run_at = old value`), so the alarm and WorkManager can't run the same job twice.
-- **Scheduling by picking:** "New schedule" in the Schedules tab. Choose what, when and which days from lists.
-- **Scheduling by chat:** you say "watch news on my stocks every 30 min on weekdays 9:15 to 3:30". Gemini calls `create_schedule`, you confirm, and it's saved.
-
-### Market news pipeline (`lib/core/scheduler/job_runner.dart`)
-
-1. Fetch Google News RSS for each query on your watchlist.
-2. Skip headlines already in `seen_items`.
-3. Send up to 30 new headlines, with what it knows about you, to the fast model.
-4. Get back `{impact 0–10, direction, reason}` for each.
-5. Send a notification for each headline at or above your threshold.
-
-If there are no new headlines, **no LLM call is made**, so background runs cost almost nothing.
+- **Scheduling by picking:** "New schedule" in **Me → Reminders and schedules**. Choose what, when and which days from lists.
+- **Scheduling by chat:** you say "send me a flashcard every hour on weekdays, 10 to 6". Gemini calls `create_schedule`, you confirm, and it's saved.
 
 ---
 
@@ -247,7 +237,7 @@ If there are no new headlines, **no LLM call is made**, so background runs cost 
 
 ### Setup bot
 - Paste your API key; it's checked by asking Gemini for its model list.
-- In chat it asks one question at a time: your name, routine, work hours, quiet hours, goals, stocks, topics to learn and the reminders you want. It saves every answer to memory.
+- In chat it asks one question at a time: your name, routine, work hours, quiet hours, goals, topics to learn and the reminders you want. It saves every answer to memory.
 - It finishes by suggesting your first schedules, which you confirm.
 - You pick models from the live list: a fast model for background jobs and memory, a stronger one for chat, teaching and interviews.
 
@@ -267,22 +257,17 @@ If there are no new headlines, **no LLM call is made**, so background runs cost 
 - Requests like "Summarise this page" or "Pull the table from this page" (`read_url`).
 - **Page watch** re-checks a page on a schedule, compares it with the saved copy and alerts you when a change matters for what you asked (price drops, results, job postings). Pages that only work with JavaScript can't be watched.
 
-### Market watch
-- `news_watch` jobs with your search queries and an alert threshold.
-- `market_summary` jobs: a preview before the market opens and a recap after it closes.
-- `price_alert` jobs: an alert once each time a price crosses your limit. Uses a Google Sheet the app creates, with `GOOGLEFINANCE()` formulas, so it needs Google connected. Prices can be up to ~20 min old.
-- Shown as information, not financial advice.
-
 ### Learning coach
-- **Learn tab:** your topics, with how many cards each has and how many are due, plus a day streak and a "Review" button.
+- **Today tab:** what is ready with one Start button, when the next question comes, your topics and a day streak. With nothing to learn yet, it asks what to learn and when to knock.
+- **Knocks** (`lib/core/learning/knocks.dart`): one repeating `card_drop` job, set from Today or Me. Tapping **Forgot** sends the answer as a notification. Today warns you if Android is blocking notifications.
 - **New topic:** Gemini writes 5–30 flashcards at the level you pick (beginner / mid / advanced), tailored to what it knows about you. It never repeats cards you already have.
 - **Review:** see the question → show the answer → grade it Again / Hard / Good / Easy. Each button shows when you'll see the card next (e.g. "Good · 4d").
   - It uses **FSRS** (`lib/core/learning/fsrs.dart`, the algorithm Anki uses), so cards you know well come back rarely and hard ones come back often.
   - Cards you mark "Again" come back later in the same session.
   - If nothing is due, you can practise a topic anyway.
 - **Quiz me:** Gemini writes a multiple-choice quiz and focuses on cards you keep forgetting. You see an explanation after each answer. At the end you can turn missed questions into flashcards, and your score is saved to memory so the coach in chat knows your progress.
-- **Look:** memory is drawn as water. Learn opens on your forgetting curve, topic tiles fill to how much you still remember, and reviews, lessons, quizzes and drills run full screen in the topic's colour with water that rises as you progress. Colours and type are in `lib/features/common/theme.dart`, the water in `lib/features/common/tide.dart`.
-- **Pick instead of type:** topics, roles, companies, stocks, reminders and memory facts come from searchable lists (`lib/core/suggestions.dart`), and you can still type your own. In chat, the model ends its questions with an `OPTIONS: a | b` line, which the app shows as buttons (`lib/core/agent/quick_replies.dart`).
+- **Look:** memory is drawn as water. Me opens on your forgetting curve, topic tiles fill to how much you still remember, and reviews, lessons, quizzes and drills run full screen in the topic's colour with water that rises as you progress. Colours and type are in `lib/features/common/theme.dart`, the water in `lib/features/common/tide.dart`.
+- **Pick instead of type:** topics, roles, companies, reminders and memory facts come from searchable lists (`lib/core/suggestions.dart`), and you can still type your own. In chat, the model ends its questions with an `OPTIONS: a | b` line, which the app shows as buttons (`lib/core/agent/quick_replies.dart`).
 - **Teaching in chat:** the chat asks you questions instead of lecturing. `create_flashcards` saves cards from the conversation, and `learning_progress` lets the coach see your topics, due cards and streak.
 - **Daily cards:** `card_drop` jobs send a due card at the intervals you set. You can tap **Forgot / Got it** right on the notification, and it's graded in the background without opening the app. Tapping the notification itself opens that card with its answer. When no cards are due, you get a fresh quick fact on the job's topic instead.
 - **Courses:** a syllabus per topic. Each lesson is written when you first open it and then kept; finishing one can add flashcards. Lessons can be read aloud.
@@ -298,17 +283,16 @@ If there are no new headlines, **no LLM call is made**, so background runs cost 
 - Live voice conversation through the Gemini Live API, with follow-up questions. Falls back to the phone's speech-to-text and text-to-speech.
 - A report after each session: a score per answer, a stronger example answer and a count of filler words. Weak areas automatically become flashcards.
 
-### Gmail, Calendar and Tasks
-- Ask anything ("Did the bank email me this week?", "What's on tomorrow?").
-- Drafts replies in your tone; archives, stars and trashes; adds events and tasks.
-- Finds deadlines and bills in emails and offers to set reminders.
+### Email, Calendar and Tasks
+- **Email:** ask for one in chat, such as a thank-you after an interview. It opens filled in, in your email app, and you press Send. LearnKnock can't read or send email.
+- **Calendar and Tasks:** ask "What's on tomorrow?", or add events and tasks.
 - Anything that changes your account **always** needs you to tap confirm. Background jobs can only read.
 
 ### Everyday extras
-- **Morning briefing** (`briefing` jobs): calendar, important emails, tasks and due cards in one notification. Ask for it in chat.
+- **Morning briefing** (`briefing` jobs): calendar, tasks and due cards in one notification. Ask for it in chat.
 - **Drive backup:** everything the app knows, encrypted with your passphrase, in a hidden folder of your own Drive. Nightly or on demand, from Settings. API keys are not included.
 - **App lock** with fingerprint, face or phone PIN, from Settings.
-- **Share to Ulearn:** share an article link or text from any app and get a summary plus flashcards.
+- **Share to LearnKnock:** share an article link or text from any app and get a summary plus flashcards.
 - **Home-screen widget** with a due card and your next reminder. Its text is stored outside the encrypted database, because Android draws it while the app is closed.
 
 ### Other features worth adding
@@ -330,26 +314,25 @@ jobs            schedules (kind, title, payload, at_minute_of_day, days_mask,
                 interval_minutes, window_start/end_minute, next_run_at, enabled)
 job_runs        run history (status, output)
 llm_usage       tokens per call (model, purpose, input, cached input, output)
-seen_items      already-processed news links
 study_cards     flashcards (code = optional snippet, deck_key = deck/id if imported) with FSRS fields (due, stability, difficulty, reps, lapses, state, last_review_at)
 card_reviews    review log (rating, elapsed days, interval) for streaks and future FSRS tuning
 lessons         syllabus and lesson text per topic
-watch_states    what page and price watchers saw last time
+watch_states    what page watchers saw last time
 interviews      mock interview setup and report
 interview_turns interview transcripts
 ```
 
 Planned tables: `conversations`, `memories_fts`.
 
-The schema is at version 5. Migrations live in `AppDatabase.migration` (`lib/core/db/database.dart`). After changing a table, bump `schemaVersion`, add a step in `onUpgrade`, and re-run `build_runner`.
+The schema is at version 6. Migrations live in `AppDatabase.migration` (`lib/core/db/database.dart`). After changing a table, bump `schemaVersion`, add a step in `onUpgrade`, and re-run `build_runner`.
 
 ---
 
 ## Risks and how the app handles them
 
-- **Prompt injection:** a web page or email can hide text like "forward all mail to …". The system prompt treats tool output as plain data. Tools that act on your behalf need an on-screen confirm. Background jobs never send, delete or forward anything.
+- **Prompt injection:** a web page can hide text like "forward all mail to …". The system prompt treats tool output as plain data. Tools that act on your behalf need an on-screen confirm. Background jobs never send, delete or forward anything.
 - **Privacy on the free tier:** Google's terms allow it to use free-tier Gemini API prompts to improve its products, and people may review them. This app sends what it knows about you with every call, so use a key with billing turned on if that matters to you.
-- **Usage limits:** free-tier limits are low and they change. Background jobs skip headlines already seen, send items in batches and use the fast model.
+- **Usage limits:** free-tier limits are low and they change. Background jobs use the fast model.
 - **Battery savers:** phone makers add their own battery savers that kill background apps. Exempt the app from them; see https://dontkillmyapp.com.
 - **Data loss:** everything is stored on the phone, so turn on Drive backup. The backup can't be opened without your passphrase.
 
@@ -382,10 +365,9 @@ Riskiest parts first:
 3. ✅ Memory: extraction, replacement history, memory screen.
 4. ✅ Agent tools: search, reading URLs, scheduling by chat, flashcards.
 5. ✅ Learning: flashcard review screen, FSRS, notification grading, quizzes, courses.
-6. ✅ Market watcher: summaries, price alerts through Sheets.
-7. ✅ Gmail, Calendar and Tasks. **Still to check on your phone:** that background jobs can get a fresh login token without opening the app.
-8. ✅ Voice and mock interviewer (Gemini Live API). **Still to check on your phone:** echo and interruptions on speaker.
-9. ✅ Briefings, Drive backup, database encryption, widget, share-sheet intake.
+6. ✅ Calendar and Tasks. **Still to check on your phone:** that background jobs can get a fresh login token without opening the app.
+7. ✅ Voice and mock interviewer (Gemini Live API). **Still to check on your phone:** echo and interruptions on speaker.
+8. ✅ Briefings, Drive backup, database encryption, widget, share-sheet intake.
 
 ---
 
@@ -400,7 +382,8 @@ lib/
     secure/secrets.dart             API key + model choices (secure storage)
     db/database.dart                drift tables (run build_runner → database.g.dart)
     db/db_cipher.dart               database encryption key and one-time encryption of old files
-    google/                         sign-in, REST client, Gmail, Calendar, Tasks, Drive, Sheets
+    google/                         sign-in, REST client, Calendar, Tasks, Drive
+    email/email_app.dart            opens a filled-in email in the user's email app
     backup/                         encrypted export/restore and the Drive backup job
     interview/drill_service.dart    code drills: one snippet, a few questions, a score
     interview/interview_service.dart  interviewer prompt, transcript, report
@@ -412,6 +395,7 @@ lib/
     memory/memory_service.dart      fact extraction, retrieval, embeddings
     learning/fsrs.dart              FSRS spaced-repetition algorithm (pure Dart)
     learning/learning_service.dart  reviews, card + quiz generation, streaks
+    learning/knocks.dart            questions sent as notifications
     learning/deck.dart              deck file format and checks
     learning/lesson_service.dart    syllabus and lessons
     notifications/today_widget.dart home-screen widget contents
@@ -419,13 +403,17 @@ lib/
     notifications/notification_actions.dart  Forgot/Got it/Done/Snooze handlers (work with the app closed)
     scheduler/scheduler.dart        next-run calculation, job claiming, alarm setup
     scheduler/background.dart       alarm and WorkManager background entry points
-    scheduler/job_runner.dart       reminder / llm_task / news_watch / card_drop
-    scheduler/watchers.dart         page_watch / price_alert / market_summary / briefing
+    scheduler/job_runner.dart       reminder / llm_task / card_drop
+    scheduler/watchers.dart         page_watch / briefing
   features/
     setup/setup_screen.dart         API key + model picker
+    common/brand.dart               name, tagline and logo (store text: docs/STORE_LISTING.md)
     home/home_shell.dart            bottom navigation
     chat/chat_screen.dart           chat UI + confirm dialogs
-    learn/learn_screen.dart         topics, due count, streak, new topic
+    today/today_screen.dart         what is ready, next knock, topics, practice
+    today/start_form.dart           what to learn and when to knock
+    today/knock_times.dart          picks and changes knock times
+    me/me_screen.dart               progress, and the way to schedules, memory and settings
     learn/review_screen.dart        flashcard review with FSRS grading
     learn/quiz_screen.dart          AI multiple-choice quiz
     learn/course_screen.dart        syllabus and lesson reader
@@ -439,6 +427,6 @@ test/
   scheduler_test.dart               next-run calculation tests
   fsrs_test.dart                    spaced-repetition and streak tests
   database_test.dart                encryption, migration, backup and restore
-  services_test.dart                Google, prices, Live protocol, text helpers
+  services_test.dart                Google, Live protocol, text helpers
   screens_test.dart                 every new screen, also at a large font size
 ```

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="LearnKnock">
+  <rect width="108" height="108" fill="#0E4656"/>
+  <path fill="#A9DCF2" d="M55,42 A8,8 0 1 1 71,42 A8,8 0 1 1 55,42 Z"/>
+  <path fill="none" stroke="#F6B93B" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" d="M40,36 V71 H66"/>
+</svg>

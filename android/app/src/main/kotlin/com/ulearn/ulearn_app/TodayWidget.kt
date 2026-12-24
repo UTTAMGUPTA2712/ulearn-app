@@ -17,7 +17,7 @@ class TodayWidget : HomeWidgetProvider() {
     ) {
         for (id in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.today_widget).apply {
-                setTextViewText(R.id.widget_due, widgetData.getString("due", null) ?: "Ulearn")
+                setTextViewText(R.id.widget_due, widgetData.getString("due", null) ?: "LearnKnock")
                 setTextViewText(R.id.widget_card, widgetData.getString("card", null) ?: "Open the app to load your cards")
                 setTextViewText(R.id.widget_next, widgetData.getString("next", null) ?: "")
                 setOnClickPendingIntent(

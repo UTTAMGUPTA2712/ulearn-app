@@ -138,7 +138,7 @@ class MemoryService {
 You maintain a long-term memory of facts about the USER (not the assistant).
 Given the known facts and the latest exchange, return only what changed:
 - add: new durable facts (identity, routine, goals, preferences, people, work,
-  health, finances, things they are learning, stocks they hold or watch).
+  health, finances, things they are learning).
   One fact per item, written in third person ("User wakes at 6:30").
 - update: a known fact (by id) that the user has changed or refined.
 - remove: ids of facts the user said are wrong or asked to forget.

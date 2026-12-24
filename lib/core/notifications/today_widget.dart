@@ -22,7 +22,7 @@ class TodayWidget {
       String two(int n) => n.toString().padLeft(2, '0');
 
       await HomeWidget.saveWidgetData<String>(
-          'due', due.isEmpty ? 'No cards due' : '${due.length}${due.length == 100 ? '+' : ''} ${due.length == 1 ? 'card' : 'cards'} due');
+          'due', due.isEmpty ? 'No questions waiting' : '${due.length}${due.length == 100 ? '+' : ''} ${due.length == 1 ? 'question' : 'questions'} ready');
       await HomeWidget.saveWidgetData<String>('card', due.isEmpty ? 'All caught up!' : due.first.plainFront);
       await HomeWidget.saveWidgetData<String>(
           'next', at == null ? '' : 'Next: ${next!.title}, ${at.day}/${at.month} ${two(at.hour)}:${two(at.minute)}');

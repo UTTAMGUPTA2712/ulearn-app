@@ -120,6 +120,34 @@ void main() {
     await db.close();
   });
 
+  Future<void> addStockJob(AppDatabase db) async {
+    final id = await db.into(db.jobs).insert(JobsCompanion.insert(kind: 'price_alert', title: 'old', payload: '{}'));
+    await db.into(db.jobRuns).insert(JobRunsCompanion.insert(jobId: id, status: 'ok'));
+    await db.setWatchState('price:$id:0', 'above');
+    await db.into(db.jobs).insert(JobsCompanion.insert(kind: 'reminder', title: 'keep', payload: ''));
+  }
+
+  Future<void> expectNoStockJobs(AppDatabase db) async {
+    expect((await db.select(db.jobs).getSingle()).title, 'keep');
+    expect(await db.select(db.jobRuns).get(), isEmpty);
+    expect(await db.select(db.watchStates).get(), isEmpty);
+  }
+
+  test('version 5 databases lose their stock schedules', () async {
+    final file = File('${dir.path}/v5.sqlite');
+    final old = AppDatabase(NativeDatabase(file));
+    await addStockJob(old);
+    await old.close();
+    sqlite3.open(file.path)
+      ..execute('CREATE TABLE seen_items (hash TEXT PRIMARY KEY)')
+      ..userVersion = 5
+      ..close();
+    final db = AppDatabase(NativeDatabase(file));
+    await expectNoStockJobs(db);
+    expect(await db.customSelect("SELECT 1 FROM sqlite_master WHERE name = 'seen_items'").get(), isEmpty);
+    await db.close();
+  });
+
   group('backup', () {
     late AppDatabase from, to;
     setUp(() {
@@ -177,6 +205,12 @@ void main() {
       await BackupService(to).importJson(jsonEncode(data));
       final card = await to.select(to.studyCards).getSingle();
       expect((card.front, card.stability, card.code), ('f', 3.25, null));
+    });
+
+    test('stock schedules in an old backup are left out', () async {
+      await addStockJob(from);
+      await BackupService(to).importJson(await BackupService(from).exportJson());
+      await expectNoStockJobs(to);
     });
 
     test('a backup that fails half way is rolled back', () async {

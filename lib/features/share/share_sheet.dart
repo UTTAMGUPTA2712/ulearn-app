@@ -86,7 +86,7 @@ class _ShareSheetState extends State<ShareSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Shared with Ulearn', style: Theme.of(context).textTheme.titleLarge),
+            Text('Shared with LearnKnock', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(widget.text, maxLines: 3, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 12),

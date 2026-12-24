@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ulearn_app/core/db/database.dart';
-import 'package:ulearn_app/core/scheduler/job_runner.dart';
 import 'package:ulearn_app/core/scheduler/scheduler.dart';
 
 Job _job({
@@ -90,14 +89,5 @@ void main() {
     expect(Scheduler.parseHhMm('24:00'), isNull);
     expect(Scheduler.maskFor([]), 127);
     expect(Scheduler.maskFor(['Saturday', 'sun']), 0x60);
-  });
-
-  test('rss parser', () {
-    const xml = '<rss><channel><item><title><![CDATA[Stock A &amp; B rally]]></title>'
-        '<link>https://example.com/a</link></item><item><title>No link</title></item></channel></rss>';
-    final items = JobRunner.parseRss(xml);
-    expect(items, hasLength(1));
-    expect(items.first.title, 'Stock A & B rally');
-    expect(items.first.link, 'https://example.com/a');
   });
 }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/llm/gemini_client.dart';
 import '../../core/notifications/notifier.dart';
 import '../../core/secure/secrets.dart';
+import '../common/brand.dart';
 import '../common/theme.dart';
 import '../common/tide.dart';
 
@@ -92,10 +93,13 @@ class _SetupScreenState extends State<SetupScreen> {
           padding: const EdgeInsets.all(24),
           children: [
             const SizedBox(height: 24),
-            Text('Ulearn', style: Theme.of(context).textTheme.displayMedium),
+            const Align(alignment: Alignment.centerLeft, child: BrandMark(size: 72)),
+            const SizedBox(height: 16),
+            Text(Brand.name, style: Theme.of(context).textTheme.displayMedium),
             const SizedBox(height: 8),
-            Text('Your assistant, scheduler, teacher and coach. '
-                'Everything stays on this phone; it only talks to Google with your key.'),
+            Text(Brand.tagline, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            const Text('Your data is stored on this phone. What is needed for a reply goes to Google with your key.'),
             const SizedBox(height: 32),
             TextField(
               controller: _key,

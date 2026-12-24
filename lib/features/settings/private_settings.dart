@@ -117,7 +117,7 @@ class _PrivateSettingsState extends State<PrivateSettings> {
           leading: const Icon(Icons.account_circle_outlined),
           title: const Text('Google account'),
           subtitle: Text(_google
-              ? 'Connected: Gmail, Calendar, Tasks, Drive backup, prices'
+              ? 'Connected: Calendar, Tasks, Drive backup'
               : 'Not connected. Needs a one-time setup, see the README'),
           trailing: TextButton(
             onPressed: _busy

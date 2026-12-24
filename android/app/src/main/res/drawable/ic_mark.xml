@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark, cropped, for the launch screen -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp"
+    android:viewportWidth="56" android:viewportHeight="56">
+    <group android:translateX="-26" android:translateY="-26">
+        <path android:fillColor="#4FA3B8" android:pathData="M55,42 A8,8 0 1 1 71,42 A8,8 0 1 1 55,42 Z" />
+        <path android:strokeColor="#F6B93B" android:strokeWidth="11" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M40,36 V71 H66" />
+    </group>
+</vector>

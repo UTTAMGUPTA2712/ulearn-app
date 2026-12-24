@@ -22,10 +22,10 @@ List<String> matchOptions(Iterable<String> options, String query) {
   ];
 }
 
-const popularTopics = ['System design basics', 'JavaScript', 'SQL', 'Personal finance', 'Psychology', 'World history'];
+const popularTopics = ['English speaking', 'Job interviews', 'Science facts', 'World history', 'Maths basics', 'JavaScript'];
 
 const learningTopics = [
-  ...popularTopics,
+  ...popularTopics, 'Personal finance', 'Psychology', 'SQL', 'System design basics',
   'Algorithms', 'Android development', 'Angular', 'API design', 'Artificial intelligence', 'Astronomy', 'AWS',
   'Behavioural economics', 'Big O notation', 'Biology', 'Blockchain', 'Business strategy', 'C++', 'Chemistry',
   'Climate science', 'Communication skills', 'Computer networks', 'Critical thinking', 'CSS', 'Cybersecurity',
@@ -35,8 +35,8 @@ const learningTopics = [
   'Indian polity', 'Investing', 'Japanese', 'Java', 'Kotlin', 'Kubernetes', 'Leadership', 'Linux', 'Logic puzzles',
   'Machine learning', 'Marketing', 'Microservices', 'MongoDB', 'Negotiation', 'Next.js', 'Node.js',
   'Operating systems', 'Philosophy', 'Physics', 'PostgreSQL', 'Probability', 'Product management', 'Prompt engineering',
-  'Public speaking', 'Python', 'React', 'React Native', 'Redis', 'Rust', 'Science facts', 'Software architecture',
-  'Software testing', 'Spanish', 'Spring Boot', 'Statistics', 'Stock market basics', 'Swift', 'Technical analysis',
+  'Public speaking', 'Python', 'React', 'React Native', 'Redis', 'Rust', 'Software architecture',
+  'Software testing', 'Spanish', 'Spring Boot', 'Statistics', 'Swift',
   'Time management', 'TypeScript', 'UI and UX design', 'Vue.js', 'Web performance', 'Web security',
 ];
 
@@ -84,46 +84,15 @@ const aiTasks = [
   'A motivating thought for my current goal',
   'Cricket scores and results',
   'Football scores and results',
-  'New software engineering job openings for me',
+  'New job openings for me',
   'A healthy meal idea',
   'Important events this week in my city',
-];
-
-const markets = [
-  'Indian market: Nifty 50, Sensex and Bank Nifty',
-  'US market: S&P 500, Nasdaq and Dow',
-  'My stocks',
-  'Crypto: Bitcoin and Ethereum',
-  'Gold, silver and crude oil',
 ];
 
 const pageChanges = [
   'Any important change', 'Price drops', 'Back in stock', 'New job postings', 'Results announced', 'New articles',
   'Date or deadline changes',
 ];
-
-/// Shown as "Name (EXCHANGE:SYMBOL)", in Google Finance form.
-const stocks = [
-  'Reliance Industries (NSE:RELIANCE)', 'Tata Consultancy Services (NSE:TCS)', 'HDFC Bank (NSE:HDFCBANK)',
-  'Infosys (NSE:INFY)', 'ICICI Bank (NSE:ICICIBANK)', 'State Bank of India (NSE:SBIN)',
-  'Bharti Airtel (NSE:BHARTIARTL)', 'ITC (NSE:ITC)', 'Larsen & Toubro (NSE:LT)', 'Hindustan Unilever (NSE:HINDUNILVR)',
-  'Axis Bank (NSE:AXISBANK)', 'Kotak Mahindra Bank (NSE:KOTAKBANK)', 'Bajaj Finance (NSE:BAJFINANCE)',
-  'Maruti Suzuki (NSE:MARUTI)', 'Sun Pharma (NSE:SUNPHARMA)', 'Titan (NSE:TITAN)', 'Wipro (NSE:WIPRO)',
-  'HCLTech (NSE:HCLTECH)', 'Asian Paints (NSE:ASIANPAINT)', 'NTPC (NSE:NTPC)', 'ONGC (NSE:ONGC)',
-  'Adani Enterprises (NSE:ADANIENT)', 'Tata Steel (NSE:TATASTEEL)', 'Apple (NASDAQ:AAPL)', 'Microsoft (NASDAQ:MSFT)',
-  'Alphabet (NASDAQ:GOOGL)', 'Amazon (NASDAQ:AMZN)', 'NVIDIA (NASDAQ:NVDA)', 'Meta (NASDAQ:META)',
-  'Tesla (NASDAQ:TSLA)', 'Netflix (NASDAQ:NFLX)', 'AMD (NASDAQ:AMD)',
-];
-
-/// "Apple (NASDAQ:AAPL)" → "NASDAQ:AAPL". Anything typed by hand is taken as the symbol.
-String stockSymbol(String option) =>
-    (RegExp(r'\(([^)]+)\)$').firstMatch(option.trim())?.group(1) ?? option.trim()).toUpperCase();
-
-/// "Apple (NASDAQ:AAPL)" → "Apple stock", for news search.
-String stockQuery(String option) {
-  final name = option.trim().replaceFirst(RegExp(r'\s*\([^)]+\)$'), '');
-  return name == option.trim() ? name : '$name stock';
-}
 
 /// Facts to pick from in Memory, by category.
 const memoryFacts = {
@@ -136,7 +105,7 @@ const memoryFacts = {
     'User prefers simple English', 'User prefers replies in Hindi', 'User does not want notifications after 22:00',
   ],
   'goal': [
-    'User is preparing for software engineering interviews', 'User wants to get a new job', 'User wants to learn to code',
+    'User is preparing for job interviews', 'User wants to get a new job', 'User wants to learn to code',
     'User wants to improve their English', 'User wants to get fit', 'User wants to save more money',
     'User wants to read more books', 'User is preparing for an exam', 'User wants to start a business',
   ],
@@ -156,8 +125,7 @@ const memoryFacts = {
     'User sits at a desk most of the day', 'User wants to sleep better',
   ],
   'finance': [
-    'User invests in Indian stocks', 'User invests in US stocks', 'User invests in mutual funds',
-    'User is new to investing', 'User tracks a monthly budget',
+    'User tracks a monthly budget',
   ],
   'learning': [
     'User is learning JavaScript', 'User is learning Python', 'User is learning system design',
@@ -169,6 +137,6 @@ const memoryFacts = {
 const chatStarters = [
   'What should I learn next?', 'Teach me something new', 'How is my learning going?', 'Plan my day',
   'What can you do?', 'What do you know about me?', 'Show my schedules', 'Latest technology news',
-  'Latest stock market news', "What's on my calendar today?", 'Summarise my unread emails', 'Show my open tasks',
+  "What's on my calendar today?", 'Write a thank-you email after my interview', 'Show my open tasks',
   'Remind me to drink water every 2 hours', 'Send me a daily briefing at 8:00', 'Help me set a goal',
 ];

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_context.dart';
 import '../../core/db/database.dart';
-import '../../core/google/google_services.dart';
 import '../../core/scheduler/scheduler.dart';
 import '../../core/suggestions.dart';
 import '../common/pick_field.dart';
@@ -25,12 +24,9 @@ class NewScheduleScreen extends StatefulWidget {
 class _NewScheduleScreenState extends State<NewScheduleScreen> {
   static const _kinds = {
     'reminder': ('Reminder', Icons.alarm),
-    'card_drop': ('Flashcards and facts', Icons.style),
+    'card_drop': ('Questions', Icons.style),
     'briefing': ('Daily briefing', Icons.wb_sunny_outlined),
     'llm_task': ('AI update', Icons.auto_awesome),
-    'news_watch': ('Stock news', Icons.show_chart),
-    'market_summary': ('Market summary', Icons.candlestick_chart_outlined),
-    'price_alert': ('Price alert', Icons.price_change_outlined),
     'page_watch': ('Watch a web page', Icons.find_in_page_outlined),
   };
 
@@ -40,10 +36,7 @@ class _NewScheduleScreenState extends State<NewScheduleScreen> {
 
   final _what = TextEditingController();
   final _url = TextEditingController();
-  final _limit = TextEditingController();
-  final _stocks = <String>[];
   String _kind = 'reminder';
-  bool _above = true;
   _Repeat _repeat = _Repeat.daily;
   TimeOfDay _at = const TimeOfDay(hour: 9, minute: 0);
   TimeOfDay _from = const TimeOfDay(hour: 9, minute: 0);
@@ -66,7 +59,6 @@ class _NewScheduleScreenState extends State<NewScheduleScreen> {
   void dispose() {
     _what.dispose();
     _url.dispose();
-    _limit.dispose();
     super.dispose();
   }
 
@@ -74,18 +66,10 @@ class _NewScheduleScreenState extends State<NewScheduleScreen> {
         _kind = kind;
         _what.clear();
         _repeat = switch (kind) {
-          'news_watch' || 'price_alert' || 'page_watch' => _Repeat.interval,
+          'page_watch' => _Repeat.interval,
           _ => _Repeat.daily,
         };
       });
-
-  void _addStock(String stock) {
-    final s = stock.trim();
-    setState(() {
-      if (s.isNotEmpty && !_stocks.contains(s)) _stocks.add(s);
-      _what.clear();
-    });
-  }
 
   static int _minutes(TimeOfDay t) => t.hour * 60 + t.minute;
 
@@ -98,21 +82,6 @@ class _NewScheduleScreenState extends State<NewScheduleScreen> {
     switch (_kind) {
       case 'briefing':
         return ok('Daily briefing', 'Daily briefing');
-      case 'news_watch':
-        final all = {..._stocks, if (what.isNotEmpty) what};
-        if (all.isEmpty) return missing('Pick at least one stock');
-        final queries = all.map(stockQuery).toList();
-        return ok('News: ${queries.join(', ')}', jsonEncode({'queries': queries, 'threshold': 7}));
-      case 'price_alert':
-        final symbol = stockSymbol(what);
-        final limit = double.tryParse(_limit.text.trim());
-        if (what.isEmpty) return missing('Pick a stock');
-        if (!GoogleServices.isValidSymbol(symbol)) return missing('Use a ticker such as NSE:RELIANCE');
-        if (limit == null || limit <= 0) return missing('Enter a price');
-        final side = _above ? 'above' : 'below';
-        return ok('$symbol $side ${_limit.text.trim()}', jsonEncode({
-          'alerts': [{'symbol': symbol, side: limit}],
-        }));
       case 'page_watch':
         final url = _url.text.trim();
         if (!RegExp(r'^https?://\S+$').hasMatch(url)) return missing('Paste a full web address, starting with https://');
@@ -181,48 +150,10 @@ class _NewScheduleScreenState extends State<NewScheduleScreen> {
             const Text('Sends a card that is due, from any topic. When none are due, a quick fact on this topic.'),
           ],
         'briefing' => [
-            const Text('Your calendar, email, tasks and study summary. Calendar, email and tasks need Google '
+            const Text('Your calendar, tasks and study summary. Calendar and tasks need Google '
                 'connected in Settings.'),
           ],
         'llm_task' => [_pick('Update me on', aiTasks)],
-        'market_summary' => [_pick('Market', markets)],
-        'news_watch' => [
-            PickField(
-              key: ValueKey(_kind),
-              controller: _what,
-              options: [for (final s in stocks) if (!_stocks.contains(s)) s],
-              label: 'Add stocks',
-              onPicked: _addStock,
-              onSubmitted: _addStock,
-            ),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final s in _stocks)
-                  InputChip(label: Text(s), onDeleted: () => setState(() => _stocks.remove(s))),
-              ],
-            ),
-          ],
-        'price_alert' => [
-            _pick('Stock', stocks),
-            const SizedBox(height: 12),
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: true, label: Text('Goes above')),
-                ButtonSegment(value: false, label: Text('Goes below')),
-              ],
-              selected: {_above},
-              onSelectionChanged: (s) => setState(() => _above = s.first),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _limit,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Price', border: OutlineInputBorder()),
-            ),
-            const SizedBox(height: 8),
-            const Text('Needs Google connected in Settings.'),
-          ],
         _ => [
             TextField(
               controller: _url,

@@ -15,11 +15,8 @@ class SchedulesScreen extends StatelessWidget {
     'reminder': Icons.alarm,
     'nudge': Icons.directions_walk,
     'llm_task': Icons.auto_awesome,
-    'news_watch': Icons.show_chart,
     'card_drop': Icons.style,
     'page_watch': Icons.find_in_page_outlined,
-    'market_summary': Icons.candlestick_chart_outlined,
-    'price_alert': Icons.price_change_outlined,
     'briefing': Icons.wb_sunny_outlined,
     'backup': Icons.cloud_upload_outlined,
   };
@@ -28,11 +25,8 @@ class SchedulesScreen extends StatelessWidget {
     'reminder': 'Reminder',
     'nudge': 'Reminder',
     'llm_task': 'AI update',
-    'news_watch': 'Stock news',
-    'card_drop': 'Flashcards and facts',
+    'card_drop': 'Questions',
     'page_watch': 'Web page watch',
-    'market_summary': 'Market summary',
-    'price_alert': 'Price alert',
     'briefing': 'Briefing',
     'backup': 'Backup',
   };
@@ -78,10 +72,10 @@ class SchedulesScreen extends StatelessWidget {
               child: Padding(
                 padding: EdgeInsets.all(32),
                 child: Text(
-                  'No schedules yet.\n\nTap “New schedule” to pick one, or ask in Chat, for example:\n'
+                  'No schedules yet.\n\nTap “New schedule” to pick one, or use the Ask tab, for example:\n'
                   '“Remind me to walk every 2 hours between 10:00 and 18:00 on weekdays”\n'
-                  '“Watch news on my stocks every 30 min from 9:15 to 15:30”\n'
-                  '“Send me a quick fact about astronomy every day at 8pm”',
+                  '“Send me a flashcard every hour from 10:00 to 18:00”\n'
+                  '“Ask me a JavaScript interview question every day at 8pm”',
                   textAlign: TextAlign.center,
                 ),
               ),

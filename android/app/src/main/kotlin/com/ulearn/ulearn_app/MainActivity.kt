@@ -1,6 +1,8 @@
 package com.ulearn.ulearn_app
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -19,6 +21,9 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ulearn/email").setMethodCallHandler { call, result ->
+            if (call.method == "compose") result.success(composeEmail(call.arguments as String)) else result.notImplemented()
+        }
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ulearn/share").apply {
             setMethodCallHandler { call, result ->
                 if (call.method == "take") {
@@ -28,6 +33,17 @@ class MainActivity : FlutterFragmentActivity() {
                     result.notImplemented()
                 }
             }
+        }
+    }
+
+    /** Opens an email app with a new message filled in. The user sends it. */
+    private fun composeEmail(uri: String): Boolean {
+        if (!uri.startsWith("mailto:")) return false
+        return try {
+            startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse(uri)))
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
         }
     }
 

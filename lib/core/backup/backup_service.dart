@@ -86,6 +86,7 @@ class BackupService {
           );
         }
       }
+      await db.deleteRetiredJobs();
     });
     db.markTablesUpdated(db.allTables);
   }
@@ -105,7 +106,7 @@ class BackupService {
 
   static Future<String> _open(Uint8List bytes, String passphrase) async {
     if (bytes.length < 49 || String.fromCharCodes(bytes.take(5)) != _magic) {
-      throw BackupException('This is not a Ulearn backup file.');
+      throw BackupException('This is not a LearnKnock backup file.');
     }
     final box = SecretBox.fromConcatenation(bytes.sublist(21), nonceLength: 12, macLength: 16);
     try {

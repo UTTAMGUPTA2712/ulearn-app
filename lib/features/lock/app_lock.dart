@@ -16,7 +16,7 @@ class AppLock extends StatefulWidget {
   static Future<bool> authenticate() async {
     try {
       return await _auth.authenticate(
-        localizedReason: 'Unlock Ulearn',
+        localizedReason: 'Unlock LearnKnock',
         persistAcrossBackgrounding: true,
       );
     } on LocalAuthException {
@@ -114,9 +114,9 @@ class _AppLockState extends State<AppLock> with WidgetsBindingObserver {
                     children: [
                       if (_error != null) ...[
                         Text(
-                          'Ulearn can\'t read this phone\'s secure storage.\n\n'
+                          'LearnKnock can\'t read this phone\'s secure storage.\n\n'
                           'Try again, or restart the phone. If it keeps happening, the saved key is damaged: '
-                          'clear the app\'s storage in Android Settings → Apps → Ulearn → Storage, set it up '
+                          'clear the app\'s storage in Android Settings → Apps → LearnKnock → Storage, set it up '
                           'again and restore a backup. Clearing erases everything in the app.\n\n$_error',
                           textAlign: TextAlign.center,
                           maxLines: 20,

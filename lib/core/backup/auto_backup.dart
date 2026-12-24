@@ -21,7 +21,7 @@ class DriveBackup {
 
   Future<void> restore(String passphrase) async {
     final latest = await ctx.google.latestBackup();
-    if (latest == null) throw BackupException('There is no Ulearn backup in this Google account.');
+    if (latest == null) throw BackupException('There is no LearnKnock backup in this Google account.');
     await BackupService(ctx.db).restore(await ctx.google.downloadBackup(latest.id), passphrase);
     await Secrets.write(Secrets.backupPassphrase, passphrase);
     await ctx.scheduler.skipMissed();

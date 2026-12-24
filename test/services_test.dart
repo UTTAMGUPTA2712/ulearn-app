@@ -1,12 +1,12 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ulearn_app/core/google/gmail_service.dart';
+import 'package:ulearn_app/core/email/email_app.dart';
+import 'package:ulearn_app/core/google/google_auth.dart';
 import 'package:ulearn_app/core/google/google_client.dart';
-import 'package:ulearn_app/core/google/google_services.dart';
+import 'package:ulearn_app/core/html_text.dart';
 import 'package:ulearn_app/core/intake/share_intake.dart';
 import 'package:ulearn_app/core/interview/interview_service.dart';
 import 'package:ulearn_app/core/llm/gemini_client.dart';
@@ -41,8 +41,6 @@ GoogleClient _client(_Server server, {List<String>? dropped}) => GoogleClient(
       dropToken: (t) async => dropped?.add(t),
     );
 
-String _b64(String s) => base64Url.encode(utf8.encode(s)).replaceAll('=', '');
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -64,53 +62,33 @@ void main() {
     });
   });
 
-  group('gmail', () {
-    test('line breaks can\'t add headers', () {
-      final mime = utf8.decode(base64Url.decode(GmailService.encodeMime(
-          to: 'a@example.com\r\nBcc: spy@example.com', subject: 'Hi\nX: y ✓', body: 'Line 1\nनमस्ते')));
-      final [head, body] = mime.split('\r\n\r\n');
-      final lines = head.split('\r\n');
-      expect(lines.first, 'To: a@example.com Bcc: spy@example.com');
-      expect(lines.where((l) => l.startsWith('Bcc') || l.startsWith('X:')), isEmpty);
-      expect(lines[1], 'Subject: =?UTF-8?B?${base64.encode(utf8.encode('Hi X: y ✓'))}?=');
-      expect(utf8.decode(base64.decode(body)), 'Line 1\nनमस्ते');
+  group('email', () {
+    test('text survives, and an address can\'t add hidden fields', () {
+      final uri = EmailApp.mailto(
+          to: 'a@example.com?bcc=spy@example.com, b@example.com', subject: 'Hi & bye +1', body: 'Line 1\nनमस्ते');
+      expect(uri.queryParametersAll.keys, ['subject', 'body']);
+      expect(uri.queryParameters['subject'], 'Hi & bye +1');
+      expect(uri.queryParameters['body'], 'Line 1\r\nनमस्ते');
+      expect(Uri.decodeComponent(uri.path), 'a@example.com?bcc=spy@example.com,b@example.com');
+      expect('$uri', isNot(contains('+')), reason: 'email apps show + as a plus, not a space');
     });
 
-    test('nested plain text wins over HTML', () {
-      final payload = {
-        'mimeType': 'multipart/mixed',
-        'parts': [
-          {
-            'mimeType': 'multipart/alternative',
-            'parts': [
-              {'mimeType': 'text/html', 'body': {'data': _b64('<p>html</p>')}},
-              {'mimeType': 'text/plain', 'body': {'data': _b64('plain ✓')}},
-            ],
-          },
-        ],
-      };
-      expect(GmailService.plainBody(payload), 'plain ✓');
-      expect(
-          GmailService.plainBody({'mimeType': 'text/html', 'body': {'data': _b64('<p>only <b>html</b></p>')}}),
-          'only html');
+    test('reports whether an email app opened', () async {
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const channel = MethodChannel('ulearn/email');
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (c) async {
+        calls.add(c);
+        return calls.length == 1;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      expect(await EmailApp.compose(subject: 's', body: 'b'), isTrue);
+      expect(await EmailApp.compose(subject: 's', body: 'b'), isFalse);
+      expect((calls.first.method, calls.first.arguments), ('compose', 'mailto:?subject=s&body=b'));
     });
 
-    test('a reply joins the thread', () async {
-      final server = _Server((r, _) => r.method == 'GET'
-          ? (200, {
-              'threadId': 'T1',
-              'payload': {
-                'headers': [
-                  {'name': 'Message-Id', 'value': '<m1@x>'}
-                ]
-              },
-            })
-          : (200, {'id': 'D1'}));
-      await GmailService(_client(server)).draft(to: 'a@example.com', subject: 'Re', body: 'b', replyTo: 'M1');
-      expect(server.requests.last.$1.path, endsWith('/drafts'));
-      final message = (jsonDecode(server.requests.last.$2) as Map)['message'] as Map;
-      expect(message['threadId'], 'T1');
-      expect(utf8.decode(base64Url.decode(message['raw'] as String)), contains('In-Reply-To: <m1@x>'));
+    test('no Gmail access is requested', () {
+      expect(GoogleAuth.scopes.where((s) => s.contains('gmail') || s.contains('mail.google')), isEmpty);
     });
   });
 
@@ -119,40 +97,6 @@ void main() {
         htmlToText('<head><title>x</title></head><h1>Phone &amp; case</h1><script>bad()</script>'
             '<div>Price:&nbsp;<b>&#8377;999</b></div><!-- hidden --><p>In   stock</p>'),
         'Phone & case\nPrice: ₹999\nIn stock');
-  });
-
-  group('prices', () {
-    setUp(() => FlutterSecureStorage.setMockInitialValues({}));
-
-    test('creates a sheet, writes formulas and skips unknown symbols', () async {
-      final server = _Server((r, _) => switch (r.method) {
-            'POST' => (200, {'spreadsheetId': 'S1'}),
-            'PUT' => (200, {}),
-            _ => (200, {
-                'values': [
-                  ['NSE:TCS', 4100.5],
-                  ['NSE:NOPE', ''],
-                ]
-              }),
-          });
-      expect(await GoogleServices(_client(server)).prices(['NSE:TCS', 'NSE:NOPE']), {'NSE:TCS': 4100.5});
-      final put = server.requests.firstWhere((r) => r.$1.method == 'PUT');
-      expect(put.$1.path, contains('/S1/values/A1:B2'));
-      expect(put.$2, contains('GOOGLEFINANCE'));
-    });
-
-    test('formula injection is refused before any request', () async {
-      final server = _Server((_, _) => (200, {}));
-      await expectLater(GoogleServices(_client(server)).prices(['A","price")&IMPORTXML("http://x']),
-          throwsArgumentError);
-      expect(server.requests, isEmpty);
-    });
-
-    test('limits', () {
-      final [a] = PriceAlert.parse('{"alerts":[{"symbol":"nse:tcs","above":100,"below":50.5}]}');
-      expect(a.symbol, 'NSE:TCS');
-      expect([a.sideOf(100), a.sideOf(75), a.sideOf(50.5)], ['above', 'inside', 'below']);
-    });
   });
 
   test('page changes', () {

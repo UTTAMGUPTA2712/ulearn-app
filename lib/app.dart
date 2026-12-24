@@ -4,18 +4,19 @@ import 'package:flutter/material.dart';
 
 import 'core/app_context.dart';
 import 'core/db/database.dart';
+import 'features/common/brand.dart';
 import 'features/common/theme.dart';
 import 'features/home/home_shell.dart';
 import 'features/lock/app_lock.dart';
 import 'features/setup/setup_screen.dart';
 
-class UlearnApp extends StatelessWidget {
-  const UlearnApp({super.key});
+class LearnKnockApp extends StatelessWidget {
+  const LearnKnockApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Ulearn',
+      title: Brand.name,
       debugShowCheckedModeBanner: false,
       theme: lightTheme,
       darkTheme: darkTheme,
@@ -72,7 +73,7 @@ class _RootGateState extends State<RootGate> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Ulearn could not open its data.\n\n${snap.error}', textAlign: TextAlign.center),
+                  Text('LearnKnock could not open its data.\n\n${snap.error}', textAlign: TextAlign.center),
                   const SizedBox(height: 16),
                   FilledButton(onPressed: _reload, child: const Text('Try again')),
                 ]),

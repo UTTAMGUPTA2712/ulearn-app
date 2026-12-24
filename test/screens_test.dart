@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ulearn_app/core/app_context.dart';
@@ -12,7 +15,6 @@ import 'package:ulearn_app/features/interview/interview_screens.dart';
 import 'package:ulearn_app/features/interview/interview_session_screen.dart';
 import 'package:ulearn_app/features/learn/course_screen.dart';
 import 'package:ulearn_app/features/interview/drill_screen.dart';
-import 'package:ulearn_app/features/learn/learn_screen.dart';
 import 'package:ulearn_app/features/learn/review_screen.dart';
 import 'package:ulearn_app/core/interview/drill_service.dart';
 import 'package:ulearn_app/features/lock/app_lock.dart';
@@ -21,6 +23,10 @@ import 'package:ulearn_app/features/schedules/new_schedule_screen.dart';
 import 'package:ulearn_app/features/schedules/schedules_screen.dart';
 import 'package:ulearn_app/features/settings/settings_screen.dart';
 import 'package:ulearn_app/features/chat/chat_screen.dart';
+import 'package:ulearn_app/features/home/home_shell.dart';
+import 'package:ulearn_app/features/me/me_screen.dart';
+import 'package:ulearn_app/features/today/start_form.dart';
+import 'package:ulearn_app/features/today/today_screen.dart';
 
 const _report = '{"score":7,"summary":"Solid.","strengths":["Clear"],"weak_areas":["Numbers"],'
     '"answers":[{"question":"Tell me","score":6,"feedback":"ok","better_answer":"better"}],"fillers":{"um":3}}';
@@ -32,9 +38,32 @@ class _Models extends GeminiClient {
   Future<List<String>> listModels() async => ['model-a', 'model-b', 'model-b-tts'];
 }
 
+/// Writes one question about whatever is asked for, or fails.
+class _Writer extends GeminiClient {
+  _Writer({this.fails = false}) : super('test');
+
+  final bool fails;
+
+  @override
+  Future<GeminiResult> generate({
+    required String model,
+    required List<Map<String, dynamic>> contents,
+    String? system,
+    List<Map<String, dynamic>>? tools,
+    Map<String, dynamic>? responseSchema,
+    double? temperature,
+    String purpose = 'chat',
+  }) async {
+    if (fails) throw GeminiException('offline');
+    return GeminiResult(
+        content: const {}, text: '{"cards":[{"front":"Q","back":"A"}]}', calls: const [], sources: const []);
+  }
+}
+
 void main() {
   late AppDatabase db;
   late AppContext ctx;
+  var notificationsAllowed = true;
 
   setUp(() async {
     // Phone-only plugins: speech in and out.
@@ -42,6 +71,12 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(MethodChannel(name), (_) async => 1);
     }
+    notificationsAllowed = true;
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      ..setMockMethodCallHandler(const MethodChannel('dexterous.com/flutter/local_notifications'),
+          (c) async => c.method == 'areNotificationsEnabled' ? notificationsAllowed : null)
+      ..setMockMethodCallHandler(const MethodChannel('ulearn/share'), (_) async => null);
     FlutterSecureStorage.setMockInitialValues({'gemini_api_key': 'test'});
     db = AppDatabase(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
     ctx = (await AppContext.create(db))!;
@@ -77,28 +112,132 @@ void main() {
     return db.select(db.lessons).getSingle();
   }))!;
 
-  testWidgets('learn shows interviews and courses', (t) async {
+  Future<int> addCard(WidgetTester t, String topic) async => (await t.runAsync(() {
+        final now = DateTime.now();
+        return db.into(db.studyCards).insert(StudyCardsCompanion.insert(
+            topic: topic, front: 'Q', back: 'A', state: const Value(2),
+            stability: const Value(5), lastReviewAt: Value(now.subtract(const Duration(days: 5))), due: Value(now)));
+      }))!;
+
+  /// Lets work that goes back and forth with the database finish.
+  Future<void> settle(WidgetTester t, bool Function() done) async {
+    for (var i = 0; i < 50 && !done(); i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    // The app may still be saving. Reading the database now would wait for it for ever.
+    for (var i = 0; i < 10; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+      await t.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  /// Database work while a screen is also using the database.
+  Future<T> work<T>(WidgetTester t, Future<T> Function() action) async {
+    final results = <T>[];
+    unawaited(action().then(results.add));
+    await settle(t, () => results.isNotEmpty);
+    return results.single;
+  }
+
+  testWidgets('today shows what is ready, the next knock, topics and practice', (t) async {
     await lesson(t);
-    await show(t, LearnScreen(ctx: ctx), () async {
-      expect(find.byTooltip('Import deck'), findsOneWidget);
-      await t.scrollUntilVisible(find.text('Lesson 1 of 1: Ownership'), 100);
-      expect(find.text('Lesson 1 of 1: Ownership'), findsOneWidget);
-      await t.scrollUntilVisible(find.text('Mock interviews'), 100);
-      await t.scrollUntilVisible(find.text('Code drills'), 100);
+    await addCard(t, 'A topic with quite a long name');
+    await t.runAsync(() => db.into(db.jobs).insert(JobsCompanion.insert(
+        kind: 'card_drop', title: 'Questions', payload: '', intervalMinutes: const Value(120),
+        nextRunAt: Value(DateTime.now().add(const Duration(days: 1))))));
+    await show(t, TodayScreen(ctx: ctx), () async {
+      expect(find.text('1 question, about 1 minute'), findsOneWidget);
+      expect(find.text('Start'), findsOneWidget);
+      expect(find.textContaining('tomorrow'), findsOneWidget);
+      // Stability is the number of days until 90% is remembered.
+      for (final text in ['90% remembered', 'Learn something new', 'Lesson 1 of 1: Ownership', 'Practice interview',
+          'Code practice']) {
+        await t.scrollUntilVisible(find.textContaining(text), 100, scrollable: find.byType(Scrollable).first);
+      }
     });
   });
 
-  testWidgets('learn with reviewed cards fits, and shows how much is remembered', (t) async {
-    final now = DateTime.now();
-    await t.runAsync(() => db.into(db.studyCards).insert(StudyCardsCompanion.insert(
-        topic: 'A topic with quite a long name', front: 'Q', back: 'A', state: const Value(2),
-        stability: const Value(5), lastReviewAt: Value(now.subtract(const Duration(days: 5))), due: Value(now))));
-    await show(t, LearnScreen(ctx: ctx), () async {
+  testWidgets('today says when Android blocks notifications', (t) async {
+    notificationsAllowed = false;
+    await addCard(t, 'Rust');
+    await show(t, TodayScreen(ctx: ctx), () async => expect(find.text('I can\'t knock yet'), findsOneWidget));
+  });
+
+  testWidgets('knock times can be changed and turned off', (t) async {
+    await addCard(t, 'Rust');
+    await show(t, TodayScreen(ctx: ctx), () async {
+      await t.tap(find.text('Turn on'));
       await t.pumpAndSettle();
-      expect(find.text('1 card due'), findsOneWidget);
-      // Stability is the number of days until 90% is remembered.
+      await t.tap(find.text('Every hour'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await settle(t, () => find.text('Next knock').evaluate().isNotEmpty && find.text('Save').evaluate().isEmpty);
+      final job = (await work(t, () => db.select(db.jobs).getSingle()));
+      expect((job.kind, job.intervalMinutes, job.enabled), ('card_drop', 60, true));
+
+      await t.tap(find.text('Change'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Turn off'));
+      await t.tap(find.text('Turn off'));
+      await settle(t, () => find.text('Knocks are off').evaluate().isNotEmpty && find.text('Save').evaluate().isEmpty);
+      expect(find.text('Knocks are off'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a new user picks a topic and gets questions and knocks', (t) async {
+    final c = AppContext.withClient(db, _Writer(), ModelSettings(chatModel: 'm', fastModel: 'm'));
+    await show(t, TodayScreen(ctx: c), () async {
+      await work(t, () async {
+        await db.delete(db.studyCards).go();
+        await db.delete(db.jobs).go();
+      });
+      await settle(t, () => find.text('When should I knock?').evaluate().isNotEmpty);
+      await t.ensureVisible(find.text('World history'));
+      await t.tap(find.text('World history'));
+      await t.pump();
+      await t.ensureVisible(find.text('Start learning'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Start learning'));
+      await settle(t, () => find.text('Next knock').evaluate().isNotEmpty);
+      expect(find.text('Ready for today?'), findsOneWidget);
+      expect((await work(t, () => db.select(db.studyCards).getSingle())).topic, 'World history');
+      final job = (await work(t, () => db.select(db.jobs).getSingle()));
+      expect((job.kind, job.intervalMinutes, job.windowStartMinute), ('card_drop', 120, 600));
+    });
+  });
+
+  testWidgets('if questions can\'t be written, the form stays and nothing is saved', (t) async {
+    final c = AppContext.withClient(db, _Writer(fails: true), ModelSettings(chatModel: 'm', fastModel: 'm'));
+    await show(t, StartScreen(ctx: c, askTimes: true), () async {
+      await t.tap(find.text('World history'));
+      await t.ensureVisible(find.text('Start learning'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Start learning'));
+      await settle(t, () => find.textContaining('didn\'t work').evaluate().isNotEmpty);
+      expect(find.textContaining('didn\'t work'), findsOneWidget);
+      expect(await work(t, () => db.select(db.jobs).get()), isEmpty);
+    });
+  });
+
+  testWidgets('me shows how much is remembered and leads to the rest', (t) async {
+    await addCard(t, 'Rust');
+    await show(t, MeScreen(ctx: ctx, onReset: () {}), () async {
       expect(find.text('90% today'), findsOneWidget);
-      await t.scrollUntilVisible(find.textContaining('90% remembered'), 100);
+      for (final text in ['Knock times', 'Reminders and schedules', 'What I know about you', 'Import questions', 'Settings']) {
+        await t.scrollUntilVisible(find.text(text), 100, scrollable: find.byType(Scrollable).first);
+      }
+    });
+  });
+
+  testWidgets('the app opens on Today, with three tabs', (t) async {
+    await show(t, HomeShell(ctx: ctx, onReset: () {}), () async {
+      expect(find.byType(NavigationDestination), findsNWidgets(3));
+      expect(find.text('What do you want to learn?'), findsOneWidget);
+      await t.tap(find.text('Me'));
+      await t.pumpAndSettle();
+      expect(find.text('Knock times'), findsOneWidget);
     });
   });
 
@@ -302,18 +441,13 @@ void main() {
   });
 
   testWidgets('new topic: type a little, then pick', (t) async {
-    await show(t, LearnScreen(ctx: ctx), () async {
-      await t.tap(find.text('New topic'));
-      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await t.pumpAndSettle();
+    await show(t, StartScreen(ctx: ctx, askTimes: true), () async {
       await t.enterText(find.byType(TextField), 'kub');
       await t.pumpAndSettle();
       await t.tap(find.widgetWithText(ListTile, 'Kubernetes'));
       await t.pumpAndSettle();
       expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'Kubernetes');
       expect(find.widgetWithText(ListTile, 'Kubernetes'), findsNothing);
-      await t.tap(find.text('Cancel'));
-      await t.pumpAndSettle();
     });
   });
 
@@ -369,18 +503,12 @@ void main() {
 
   testWidgets('every kind of schedule fits the screen', (t) async {
     await show(t, NewScheduleScreen(ctx: ctx), () async {
-      for (final kind in ['Flashcards and facts', 'Daily briefing', 'AI update', 'Market summary', 'Price alert',
-          'Watch a web page', 'Stock news']) {
+      for (final kind in ['Questions', 'Daily briefing', 'AI update', 'Watch a web page']) {
         await t.ensureVisible(find.text(kind));
         await t.pumpAndSettle();
         await t.tap(find.text(kind));
         await t.pumpAndSettle();
       }
-      await t.enterText(find.byType(TextField), 'apple');
-      await t.pumpAndSettle();
-      await t.tap(find.text('Apple (NASDAQ:AAPL)'));
-      await t.pumpAndSettle();
-      expect(find.widgetWithText(InputChip, 'Apple (NASDAQ:AAPL)'), findsOneWidget);
     });
   });
 

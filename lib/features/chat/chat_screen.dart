@@ -66,9 +66,8 @@ class _ChatScreenState extends State<ChatScreen> {
     if (any.isNotEmpty) return;
     await _db.into(_db.messages).insert(MessagesCompanion.insert(
           role: 'model',
-          content: "Hi! I'm Ulearn — your assistant, scheduler, teacher and coach.\n\n"
-              "Let's get you set up. I'll ask a few quick questions so I can learn about you. "
-              'First: what should I call you?',
+          content: "Hi! I'm LearnKnock, your teacher. Ask me anything, or say what you find hard and I'll explain it.\n\n"
+              'First, what should I call you?',
         ));
   }
 
@@ -171,7 +170,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ulearn'),
+        title: const Text('Ask'),
         actions: [
           IconButton(
             tooltip: _speak ? 'Stop reading replies aloud' : 'Read replies aloud',

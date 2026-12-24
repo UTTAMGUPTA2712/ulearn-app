@@ -41,15 +41,13 @@ class Memories extends Table {
 class Jobs extends Table {
   IntColumn get id => integer().autoIncrement()();
 
-  /// reminder | nudge | llm_task | news_watch | card_drop | page_watch |
-  /// market_summary | price_alert | briefing | backup
+  /// reminder | nudge | llm_task | card_drop | page_watch | briefing | backup
   TextColumn get kind => text()();
   TextColumn get title => text()();
 
   /// reminder/nudge: notification text. llm_task: the prompt.
-  /// news_watch: JSON {"queries": [...], "threshold": 7}. card_drop: topic.
-  /// page_watch: JSON {"url", "instruction"}. market_summary/briefing: focus text.
-  /// price_alert: JSON {"alerts": [{"symbol", "above"?, "below"?}]}. backup: unused.
+  /// card_drop: topic. page_watch: JSON {"url", "instruction"}.
+  /// briefing: focus text. backup: unused.
   TextColumn get payload => text()();
   IntColumn get atMinuteOfDay => integer().nullable()();
 
@@ -88,17 +86,6 @@ class LlmUsage extends Table {
   IntColumn get cachedTokens => integer().withDefault(const Constant(0))();
   IntColumn get outputTokens => integer()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
-}
-
-/// News links (or other items) already processed, so the LLM never sees them twice.
-@DataClassName('SeenItem')
-class SeenItems extends Table {
-  TextColumn get hash => text()();
-  TextColumn get source => text()();
-  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
-
-  @override
-  Set<Column> get primaryKey => {hash};
 }
 
 /// Flashcards. FSRS fields are ready for the spaced-repetition scheduler.
@@ -153,7 +140,7 @@ class Lessons extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
-/// What a watcher saw last time (page text, which side of a price limit, ...).
+/// What a watcher saw last time (page text).
 @DataClassName('WatchState')
 class WatchStates extends Table {
   TextColumn get key => text()();
@@ -196,7 +183,7 @@ class InterviewTurns extends Table {
 
 @DriftDatabase(
   tables: [
-    Messages, Memories, Jobs, JobRuns, LlmUsage, SeenItems, StudyCards, CardReviews, //
+    Messages, Memories, Jobs, JobRuns, LlmUsage, StudyCards, CardReviews, //
     Lessons, WatchStates, Interviews, InterviewTurns,
   ],
 )
@@ -208,7 +195,7 @@ class AppDatabase extends _$AppDatabase {
   static final AppDatabase instance = AppDatabase();
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -231,8 +218,21 @@ class AppDatabase extends _$AppDatabase {
           if (from < 5) {
             await m.addColumn(llmUsage, llmUsage.cachedTokens);
           }
+          if (from < 6) {
+            await m.deleteTable('seen_items');
+            await deleteRetiredJobs();
+          }
         },
       );
+
+  /// Removes the stock-market schedules that earlier versions could create.
+  /// Also needed after restoring an old backup.
+  Future<void> deleteRetiredJobs() async {
+    const old = "SELECT id FROM jobs WHERE kind IN ('news_watch', 'market_summary', 'price_alert')";
+    await customStatement('DELETE FROM job_runs WHERE job_id IN ($old)');
+    await customStatement('DELETE FROM jobs WHERE id IN ($old)');
+    await customStatement("DELETE FROM watch_states WHERE key LIKE 'price:%'");
+  }
 
   Future<String?> watchState(String key) async =>
       (await (select(watchStates)..where((t) => t.key.equals(key))).getSingleOrNull())?.value;

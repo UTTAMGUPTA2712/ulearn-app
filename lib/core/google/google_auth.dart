@@ -19,12 +19,10 @@ class GoogleAuthException implements Exception {
 /// silently from background jobs.
 class GoogleAuth {
   static const scopes = [
-    'https://www.googleapis.com/auth/gmail.modify',
     'https://www.googleapis.com/auth/calendar.events',
     'https://www.googleapis.com/auth/tasks',
-    // Only files this app created: the hidden backup and the prices sheet.
+    // Only the app's own hidden backup.
     'https://www.googleapis.com/auth/drive.appdata',
-    'https://www.googleapis.com/auth/drive.file',
   ];
 
   static Future<void>? _init;

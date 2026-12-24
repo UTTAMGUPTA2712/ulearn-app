@@ -24,5 +24,5 @@ Future<void> main() async {
     initialDelay: const Duration(minutes: 15),
   );
 
-  runApp(const UlearnApp());
+  runApp(const LearnKnockApp());
 }

@@ -127,9 +127,7 @@ class Scheduler {
   Future<void> deleteJob(int id) async {
     await (db.delete(db.jobs)..where((t) => t.id.equals(id))).go();
     await (db.delete(db.jobRuns)..where((t) => t.jobId.equals(id))).go();
-    await (db.delete(db.watchStates)
-          ..where((t) => t.key.equals('page:$id') | t.key.like('price:$id:%')))
-        .go();
+    await (db.delete(db.watchStates)..where((t) => t.key.equals('page:$id'))).go();
     await armNext();
   }
 

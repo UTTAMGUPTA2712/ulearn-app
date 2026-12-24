@@ -242,7 +242,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     final ctx = context(_Gemini({}));
     await ctx.memory.remember('profile', 'User is called Sam');
-    expect(Agent.instructions, stringContainsInOrder(['ABOUT YOU', 'code drills', "can't do"]));
+    expect(Agent.instructions, stringContainsInOrder(['ABOUT YOU', 'next knock', 'code practice', "can't do"]));
     var prompt = await ctx.agent.context('who am I?');
     expect(prompt, stringContainsInOrder(['WHO THE USER IS', 'User is called Sam']));
     expect(prompt, contains('Models: a for chat, b for background'));

@@ -73,7 +73,6 @@ class Secrets {
   static const backupPassphrase = 'backup_passphrase';
   static const appLock = 'app_lock';
   static const googleConnected = 'google_connected';
-  static const pricesSheetId = 'prices_sheet_id';
   static const speakReplies = 'speak_replies';
 
   static Future<String?> read(String name) => _storage.read(key: name);

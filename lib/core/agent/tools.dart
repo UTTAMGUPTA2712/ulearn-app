@@ -4,7 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../app_context.dart';
 import '../db/database.dart';
-import '../google/google_services.dart';
+import '../email/email_app.dart';
 import '../learning/learning_service.dart';
 import '../llm/gemini_client.dart';
 import '../memory/memory_service.dart';
@@ -46,7 +46,6 @@ Map<String, dynamic> _obj(Map<String, dynamic> props, [List<String> required = c
 
 const _str = {'type': 'STRING'};
 const _int = {'type': 'INTEGER'};
-const _strings = {'type': 'ARRAY', 'items': _str};
 
 DateTime _date(Object? v, String name) =>
     DateTime.tryParse('${v ?? ''}') ?? (throw ArgumentError('$name must be an ISO date-time'));
@@ -118,21 +117,17 @@ List<AgentTool> buildTools(AppContext ctx) {
         'kind': {
           'type': 'STRING',
           'enum': [
-            'reminder', 'nudge', 'llm_task', 'news_watch', 'card_drop', //
-            'page_watch', 'market_summary', 'price_alert', 'briefing',
+            'reminder', 'nudge', 'llm_task', 'card_drop', 'page_watch', 'briefing',
           ],
           'description': 'reminder/nudge: fixed text. llm_task: run a prompt with web search and notify '
-              'the result. news_watch: alert on market-moving headlines. card_drop: due flashcard or a quick fact. '
-              'page_watch: alert when a web page changes. market_summary: pre-market preview or closing recap; '
-              'schedule one before the open and one after the close. price_alert: alert when a price crosses a '
-              'limit (needs Google connected). briefing: calendar, email, tasks and study summary.',
+              'the result. card_drop: due flashcard or a quick fact. '
+              'page_watch: alert when a web page changes. briefing: calendar, tasks and study summary.',
         },
         'title': _str,
         'message': {
           'type': 'STRING',
           'description': 'reminder/nudge: notification text. llm_task: the prompt. card_drop: topic. '
-              'page_watch: what kind of change matters. market_summary: market and stocks to cover. '
-              'briefing: extra wishes.',
+              'page_watch: what kind of change matters. briefing: extra wishes.',
         },
         'run_at': {'type': 'STRING', 'description': 'Local ISO date-time for a one-off, e.g. 2026-12-09T18:30'},
         'at_time': {'type': 'STRING', 'description': 'HH:MM, 24h'},
@@ -143,22 +138,7 @@ List<AgentTool> buildTools(AppContext ctx) {
         'interval_minutes': _int,
         'window_start': {'type': 'STRING', 'description': 'HH:MM, only with interval_minutes'},
         'window_end': {'type': 'STRING', 'description': 'HH:MM, only with interval_minutes'},
-        'news_queries': {
-          'type': 'ARRAY',
-          'items': _str,
-          'description': 'news_watch only: e.g. ["Reliance Industries stock", "RBI repo rate"]',
-        },
-        'alert_threshold': {'type': 'INTEGER', 'description': 'news_watch only, 0-10, default 7'},
         'url': {'type': 'STRING', 'description': 'page_watch only: the full https address'},
-        'price_alerts': {
-          'type': 'ARRAY',
-          'description': 'price_alert only. Symbols in Google Finance form, e.g. NSE:RELIANCE, NASDAQ:AAPL',
-          'items': _obj({
-            'symbol': _str,
-            'above': {'type': 'NUMBER'},
-            'below': {'type': 'NUMBER'},
-          }, ['symbol']),
-        },
       }, ['kind', 'title']),
       handler: (a) async {
         final kind = '${a['kind']}';
@@ -174,20 +154,8 @@ List<AgentTool> buildTools(AppContext ctx) {
         if (kind == 'page_watch' && !RegExp(r'^https?://\S+$').hasMatch('${a['url'] ?? ''}')) {
           return {'error': 'page_watch needs a full web address in url.'};
         }
-        final prices = ((a['price_alerts'] as List?) ?? const []).cast<Map>();
-        if (kind == 'price_alert' &&
-            (prices.isEmpty ||
-                prices.any((p) =>
-                    !GoogleServices.isValidSymbol('${p['symbol']}') || p['above'] == null && p['below'] == null))) {
-          return {'error': 'price_alert needs price_alerts, each with a ticker and an above or below limit.'};
-        }
         final payload = switch (kind) {
-          'news_watch' => jsonEncode({
-              'queries': a['news_queries'] ?? [a['message'] ?? a['title']],
-              'threshold': a['alert_threshold'] ?? 7,
-            }),
           'page_watch' => jsonEncode({'url': a['url'], 'instruction': a['message'] ?? ''}),
-          'price_alert' => jsonEncode({'alerts': prices}),
           _ => '${a['message'] ?? a['title']}',
         };
 
@@ -269,7 +237,7 @@ List<AgentTool> buildTools(AppContext ctx) {
     ),
     AgentTool(
       name: 'create_syllabus',
-      description: 'Create a course of short lessons on a topic in the Learn tab. Replaces that topic\'s old course.',
+      description: 'Create a course of short lessons on a topic, shown on the Today tab. Replaces that topic\'s old course.',
       needsConfirmation: true,
       confirmTitle: 'Create this course?',
       parameters: _obj({
@@ -282,84 +250,30 @@ List<AgentTool> buildTools(AppContext ctx) {
             level: '${a['level'] ?? 'beginner'}', count: ((a['lessons'] as num?)?.toInt() ?? 8).clamp(3, 20)),
       },
     ),
+    AgentTool(
+      name: 'open_email',
+      description: 'Write an email for the user and open it, filled in, in their own email app. They check it and '
+          'press Send there. You can\'t send it, read their inbox or see whether it was sent.',
+      parameters: _obj({
+        'to': {'type': 'STRING', 'description': 'Email address, or several separated by commas. Leave out if unknown.'},
+        'subject': _str,
+        'body': {'type': 'STRING', 'description': 'Plain text in the user\'s voice'},
+      }, ['subject', 'body']),
+      handler: (a) async =>
+          await EmailApp.compose(to: '${a['to'] ?? ''}', subject: '${a['subject']}', body: '${a['body']}')
+              ? {'status': 'opened in the email app, not sent'}
+              : {'error': 'No email app on this phone. Show the text so the user can copy it.'},
+    ),
     ..._googleTools(ctx),
   ];
 }
 
-/// Gmail, Calendar and Tasks. Reading is free; anything that changes the
-/// account asks on screen first, because the text of an email may try to talk
-/// the model into it. Background jobs never get these tools.
+/// Calendar and Tasks. Reading is free; anything that changes the account asks
+/// on screen first. Background jobs never get these tools.
 List<AgentTool> _googleTools(AppContext ctx) {
   final google = ctx.google;
-  final mail = {
-    'to': _str,
-    'subject': _str,
-    'body': _str,
-    'reply_to_id': {'type': 'STRING', 'description': 'Message id this replies to, if any'},
-  };
 
   return [
-    AgentTool(
-      name: 'gmail_search',
-      description: 'Search the user\'s Gmail with Gmail syntax, e.g. "from:hdfcbank newer_than:7d", '
-          '"is:unread is:important". Returns senders, subjects and snippets.',
-      parameters: _obj({'query': _str, 'max': _int}, ['query']),
-      handler: (a) async =>
-          {'messages': await google.gmail.search('${a['query']}', max: (a['max'] as num?)?.toInt() ?? 10)},
-    ),
-    AgentTool(
-      name: 'gmail_read',
-      description: 'Read one email in full by its id from gmail_search.',
-      parameters: _obj({'id': _str}, ['id']),
-      handler: (a) => google.gmail.read('${a['id']}'),
-    ),
-    AgentTool(
-      name: 'gmail_draft',
-      description: 'Save an email draft in Gmail in the user\'s tone. Does not send it. Prefer this over gmail_send.',
-      needsConfirmation: true,
-      confirmTitle: 'Save this draft?',
-      parameters: _obj(mail, ['to', 'subject', 'body']),
-      handler: (a) => google.gmail.draft(
-          to: '${a['to']}', subject: '${a['subject']}', body: '${a['body']}', replyTo: a['reply_to_id'] as String?),
-    ),
-    AgentTool(
-      name: 'gmail_send',
-      description: 'Send an email. Only when the user clearly asked to send it.',
-      needsConfirmation: true,
-      confirmTitle: 'Send this email?',
-      parameters: _obj(mail, ['to', 'subject', 'body']),
-      handler: (a) => google.gmail.send(
-          to: '${a['to']}', subject: '${a['subject']}', body: '${a['body']}', replyTo: a['reply_to_id'] as String?),
-    ),
-    AgentTool(
-      name: 'gmail_organise',
-      description: 'Archive, star, mark read/unread or move emails to Trash.',
-      needsConfirmation: true,
-      confirmTitle: 'Change these emails?',
-      parameters: _obj({
-        'ids': _strings,
-        'action': {'type': 'STRING', 'enum': ['archive', 'star', 'mark_read', 'mark_unread', 'trash']},
-        'subjects': {..._strings, 'description': 'Subjects of these emails, shown to the user'},
-      }, ['ids', 'action', 'subjects']),
-      handler: (a) async {
-        final ids = [for (final id in a['ids'] as List) '$id'];
-        switch ('${a['action']}') {
-          case 'archive':
-            await google.gmail.modify(ids, remove: ['INBOX']);
-          case 'star':
-            await google.gmail.modify(ids, add: ['STARRED']);
-          case 'mark_read':
-            await google.gmail.modify(ids, remove: ['UNREAD']);
-          case 'mark_unread':
-            await google.gmail.modify(ids, add: ['UNREAD']);
-          case 'trash':
-            await Future.wait(ids.map(google.gmail.trash));
-          default:
-            return {'error': 'Unknown action'};
-        }
-        return {'changed': ids.length};
-      },
-    ),
     AgentTool(
       name: 'calendar_events',
       description: 'List the user\'s Google Calendar events between two local date-times.',
