@@ -232,7 +232,7 @@ class _InterviewSessionScreenState extends State<InterviewSessionScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
                     color: mine ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: FencedText(turns[i].content),
                 ),

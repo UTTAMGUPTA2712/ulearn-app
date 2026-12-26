@@ -316,7 +316,8 @@ class LearningService {
     final existing = (await allInTopic(topic)).map((x) => '- ${x.fullFront}').take(80).join('\n');
     final profile = await c.memory.profileText(query: topic);
     final result = await c.gemini.generate(
-      model: c.settings.chatModel,
+      // The fast model: cards matter more than polish, and it has the bigger free allowance.
+      model: c.settings.fastModel,
       purpose: 'cards',
       system: 'You are an expert teacher writing spaced-repetition flashcards. '
           'One idea per card. Front: a short, specific question. Back: a crisp answer '

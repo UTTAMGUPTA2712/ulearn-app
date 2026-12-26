@@ -89,8 +89,10 @@ class SettingsScreen extends StatelessWidget {
           const Divider(),
           ListTile(
             leading: const Icon(Icons.key_off_outlined),
-            title: const Text('Change API key'),
-            subtitle: const Text('The old key is kept until you save a new one'),
+            title: Text(ctx.gemini.apiKey.isEmpty ? 'Add a Gemini API key' : 'Change API key'),
+            subtitle: Text(ctx.gemini.apiKey.isEmpty
+                ? 'Turns on AI cards, chat and lessons'
+                : 'The old key is kept until you save a new one'),
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (page) => SetupScreen(
                 current: ctx.settings,

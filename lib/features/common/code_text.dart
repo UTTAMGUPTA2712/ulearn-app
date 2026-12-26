@@ -13,7 +13,7 @@ class CodeBlock extends StatelessWidget {
         width: double.infinity,
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,

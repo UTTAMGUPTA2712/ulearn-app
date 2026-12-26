@@ -47,6 +47,12 @@ flutter:
   uses-material-design: true
   # Open Font License, texts next to the files.
   assets:
+    - decks/js-closures.json
+    - decks/js-coercion.json
+    - decks/js-event-loop.json
+    - decks/js-this.json
+    - decks/js-utilities.json
+    - decks/typescript.json
     - assets/fonts/Gabarito-OFL.txt
     - assets/fonts/Atkinson-OFL.txt
     - assets/fonts/AtkinsonMono-OFL.txt

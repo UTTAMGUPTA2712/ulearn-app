@@ -2,11 +2,11 @@
 
 ## Brand in short
 - **Name:** LearnKnock. Your phone knocks, you learn
-- **Tagline:** Your phone asks. You remember.
+- **Tagline:** Short questions. Lasting knowledge.
 - **For:** anyone who wants to remember what they learn: students, job seekers, people learning for fun
 - **Different because:** questions come to you as notifications, and you can answer most of them without opening the app
 - **Logo:** an L with a notification dot. File: `docs/brand/mark.svg`
-- **Colours:** petrol `#0E4656`, marigold `#F6B93B`, sky `#A9DCF2`
+- **Colours:** navy `#1E3A5F`, soft blue `#9DB8E8`, white
 - **Voice:** a friendly teacher. Short sentences, everyday words
 
 ## Google Play

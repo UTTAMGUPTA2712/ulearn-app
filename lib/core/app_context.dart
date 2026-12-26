@@ -36,8 +36,13 @@ class AppContext {
 
   /// Returns null until the user has saved an API key.
   static Future<AppContext?> create(AppDatabase db) async {
-    final key = await Secrets.apiKey();
-    if (key == null || key.isEmpty) return null;
+    var key = await Secrets.apiKey();
+    if (key == null || key.isEmpty) {
+      // Without a key the app still works for ready-made cards and reminders;
+      // anything that needs AI says so.
+      if (!await Secrets.flag(Secrets.offlineMode)) return null;
+      key = '';
+    }
     final settings = await Secrets.models();
     final gemini = GeminiClient(key, onUsage: (model, purpose, prompt, output, {cached = 0}) async {
       await db.into(db.llmUsage).insert(LlmUsageCompanion.insert(

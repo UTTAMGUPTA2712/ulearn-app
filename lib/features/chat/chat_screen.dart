@@ -263,7 +263,7 @@ class _Bubble extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
           color: scheme.primaryContainer,
-          borderRadius: const BorderRadius.all(Radius.circular(20)).copyWith(bottomRight: const Radius.circular(4)),
+          borderRadius: const BorderRadius.all(Radius.circular(12)).copyWith(bottomRight: const Radius.circular(3)),
         ),
         child: SelectableText(message.content, style: TextStyle(color: scheme.onPrimaryContainer, fontSize: 16)),
       ),

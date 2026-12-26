@@ -22,7 +22,7 @@ class Secrets {
   static const _kChatModel = 'chat_model';
   static const _kFastModel = 'fast_model';
 
-  static const defaultChatModel = 'gemini-2.5-pro';
+  static const defaultChatModel = 'gemini-2.5-flash';
   static const defaultFastModel = 'gemini-2.5-flash';
 
   /// Creates the encryption key on first launch. The plugin does that on first
@@ -39,6 +39,9 @@ class Secrets {
 
   static Future<String?> apiKey() => _storage.read(key: _kApiKey);
 
+  /// The user chose to use the app without AI for now (no API key).
+  static const offlineMode = 'offline_mode';
+
   static Future<ModelSettings> models() async => ModelSettings(
         chatModel: await _storage.read(key: _kChatModel) ?? defaultChatModel,
         fastModel: await _storage.read(key: _kFastModel) ?? defaultFastModel,
@@ -50,6 +53,7 @@ class Secrets {
     required String fastModel,
   }) async {
     await _storage.write(key: _kApiKey, value: apiKey);
+    await _storage.delete(key: offlineMode);
     await _storage.write(key: _kChatModel, value: chatModel);
     await _storage.write(key: _kFastModel, value: fastModel);
   }

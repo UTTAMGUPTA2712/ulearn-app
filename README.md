@@ -2,7 +2,7 @@
 
 <img src="docs/brand/mark.svg" width="96" alt="LearnKnock logo: an L with a notification dot">
 
-**Your phone asks. You remember.** Choose what to learn and when. Small questions arrive as notifications, and hard ones come back sooner. For any topic, and for interview practice.
+**Short questions. Lasting knowledge.** Choose what to learn and when. Small questions arrive as notifications, and hard ones come back sooner. For any topic, and for interview practice.
 
 It runs on your phone and also handles reminders and everyday questions. It uses **your own Gemini API key**, keeps all of its memory in a **local SQLite database**, and talks only to Google. There is no backend server and no other database.
 

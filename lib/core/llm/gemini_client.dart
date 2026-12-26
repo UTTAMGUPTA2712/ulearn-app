@@ -2,10 +2,35 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 class GeminiException implements Exception {
-  GeminiException(this.message, [this.statusCode]);
+  GeminiException(this.message, [this.statusCode, this.network = false]);
 
   final String message;
   final int? statusCode;
+
+  /// The request never reached Google (no internet, DNS, timeout).
+  final bool network;
+
+  /// Worth trying again, or on another model: rate limit or Google overloaded.
+  bool get busy => const {429, 500, 502, 503, 504}.contains(statusCode);
+
+  /// The daily allowance is gone: waiting a few seconds won't help.
+  bool get daily => statusCode == 429 && message.startsWith('Today');
+
+  /// A plain-language version of an HTTP failure.
+  static GeminiException fromHttp(int? status, String raw) {
+    final lower = raw.toLowerCase();
+    final text = switch (status) {
+      429 => lower.contains('per day') || lower.contains('perday')
+          ? 'Today\'s free Gemini limit for this model is used up. It resets daily; I\'ll switch to a lighter model when I can.'
+          : 'Gemini is rate-limiting this key (too many requests per minute). Wait a minute and try again.',
+      500 || 502 || 503 || 504 => 'Gemini is overloaded right now. Try again in a moment.',
+      401 || 403 => 'Google refused the API key. Check it in Settings.',
+      400 when lower.contains('api key') => 'Google refused the API key. Check it in Settings.',
+      404 => 'That model is not available for your key. Pick another in Settings.',
+      _ => raw,
+    };
+    return GeminiException(text, status);
+  }
 
   @override
   String toString() =>
@@ -144,8 +169,7 @@ class GeminiClient {
       },
     };
 
-    final data = await _call(
-        () => _dio.post('/models/$model:generateContent', data: body));
+    final (data, usedModel) = await _generateRaw(model, body);
 
     final candidates = (data['candidates'] as List?) ?? const [];
     if (candidates.isEmpty) {
@@ -189,7 +213,7 @@ class GeminiClient {
       final output = ((usage['candidatesTokenCount'] as num?)?.toInt() ?? 0) +
           ((usage['thoughtsTokenCount'] as num?)?.toInt() ?? 0);
       try {
-        await onUsage!(model, purpose, prompt, output,
+        await onUsage!(usedModel, purpose, prompt, output,
             cached: (usage['cachedContentTokenCount'] as num?)?.toInt() ?? 0);
       } catch (e) {
         debugPrint('usage log failed: $e');
@@ -202,6 +226,30 @@ class GeminiClient {
       calls: calls,
       sources: sources,
     );
+  }
+
+  /// Models to fall back on when the chosen one is rate-limited or overloaded.
+  /// Free keys have a separate, much larger allowance for these.
+  static const fallbackModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+
+  Future<(Map<String, dynamic>, String)> _generateRaw(
+      String model, Map<String, dynamic> body) async {
+    GeminiException? first;
+    for (final m in [model, ...fallbackModels.where((f) => f != model)]) {
+      try {
+        final data = await _call(() => _dio.post('/models/$m:generateContent', data: body));
+        if (m != model) debugPrint('gemini: $model unavailable, answered by $m');
+        return (data, m);
+      } on GeminiException catch (e) {
+        first ??= e;
+        // Only a limit, an outage or a missing model is worth another model.
+        if (!(e.busy || e.statusCode == 404)) {
+          // A fallback's own error would hide the real cause.
+          throw first;
+        }
+      }
+    }
+    throw first!;
   }
 
   Future<List<double>> embed(String text,
@@ -218,17 +266,40 @@ class GeminiClient {
     return [for (final v in values) (v as num).toDouble()];
   }
 
+  static const _retryDelays = [Duration(seconds: 2), Duration(seconds: 6)];
+
+  /// Retries short outages and rate limits a couple of times before giving up.
   Future<Map<String, dynamic>> _call(
       Future<Response<dynamic>> Function() request) async {
-    try {
-      final response = await request();
-      return Map<String, dynamic>.from(response.data as Map);
-    } on DioException catch (e) {
-      final data = e.response?.data;
-      final message = data is Map && data['error'] is Map
-          ? '${data['error']['message']}'
-          : (e.message ?? e.type.name);
-      throw GeminiException(message, e.response?.statusCode);
+    if (apiKey.isEmpty) {
+      throw GeminiException('This needs AI. Add a Gemini API key in Me → Settings.');
     }
+    for (var attempt = 0;; attempt++) {
+      try {
+        final response = await request();
+        return Map<String, dynamic>.from(response.data as Map);
+      } on DioException catch (e) {
+        final error = _toException(e);
+        final retry =
+            error.network ? e.type != DioExceptionType.receiveTimeout : error.busy && !error.daily;
+        if (!retry || attempt >= _retryDelays.length) throw error;
+        await Future<void>.delayed(_retryDelays[attempt]);
+      }
+    }
+  }
+
+  static GeminiException _toException(DioException e) {
+    final status = e.response?.statusCode;
+    if (status == null) {
+      return GeminiException(
+          'Can\'t reach Google\'s servers. Check your internet connection, turn off any VPN, and try again.',
+          null,
+          true);
+    }
+    final data = e.response?.data;
+    final raw = data is Map && data['error'] is Map
+        ? '${data['error']['message']}'
+        : (e.message ?? e.type.name);
+    return GeminiException.fromHttp(status, raw);
   }
 }

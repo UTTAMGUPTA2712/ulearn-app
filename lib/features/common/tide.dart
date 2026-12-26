@@ -82,7 +82,7 @@ class _TidePainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     // A little is always visible at the bottom, and a little room is left at the top.
     final y = size.height * (0.84 - 0.74 * level);
-    for (final (offset, height, shift) in [(0.0, 9.0, 0.0), (16.0, 12.0, 2.1)]) {
+    for (final (offset, height, shift) in [(0.0, 4.0, 0.0), (14.0, 6.0, 2.1)]) {
       final path = Path()..moveTo(0, size.height);
       for (var x = 0.0; x <= size.width + 6; x += 6) {
         path.lineTo(x, y + offset + math.sin(x / size.width * math.pi * 2.2 + shift + level * 9) * height);
@@ -90,7 +90,7 @@ class _TidePainter extends CustomPainter {
       path
         ..lineTo(size.width, size.height)
         ..close();
-      canvas.drawPath(path, Paint()..color = color.withValues(alpha: 0.6));
+      canvas.drawPath(path, Paint()..color = color.withValues(alpha: 0.4));
     }
   }
 
@@ -145,7 +145,7 @@ class _CurvePainter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 3
             ..strokeJoin = StrokeJoin.round
-            ..color = Palette.marigold);
+            ..color = Palette.accent);
   }
 
   @override

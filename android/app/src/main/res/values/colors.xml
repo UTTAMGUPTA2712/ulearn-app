@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The page colour in lib/features/common/theme.dart -->
-    <color name="surface">#E9F1F2</color>
+    <color name="surface">#F4F6F8</color>
     <!-- Behind the launcher icon -->
-    <color name="brand">#0E4656</color>
+    <color name="brand">#1E3A5F</color>
 </resources>

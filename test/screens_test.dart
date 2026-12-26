@@ -167,6 +167,8 @@ void main() {
   testWidgets('knock times can be changed and turned off', (t) async {
     await addCard(t, 'Rust');
     await show(t, TodayScreen(ctx: ctx), () async {
+      await Scrollable.ensureVisible(t.element(find.text('Turn on')), alignment: 0.5);
+      await t.pumpAndSettle();
       await t.tap(find.text('Turn on'));
       await t.pumpAndSettle();
       await t.tap(find.text('Every hour'));
@@ -215,9 +217,17 @@ void main() {
       await t.ensureVisible(find.text('Start learning'));
       await t.pumpAndSettle();
       await t.tap(find.text('Start learning'));
-      await settle(t, () => find.textContaining('didn\'t work').evaluate().isNotEmpty);
-      expect(find.textContaining('didn\'t work'), findsOneWidget);
+      await settle(t, () => find.textContaining('ready-made questions below').evaluate().isNotEmpty);
+      expect(find.textContaining('ready-made questions below'), findsOneWidget);
       expect(await work(t, () => db.select(db.jobs).get()), isEmpty);
+    });
+  });
+
+  testWidgets('without an API key, ready-made questions are the way in', (t) async {
+    final c = AppContext.withClient(db, GeminiClient(''), ModelSettings(chatModel: 'm', fastModel: 'm'));
+    await show(t, StartScreen(ctx: c, askTimes: false), () async {
+      expect(find.text('Choose a deck'), findsOneWidget);
+      expect(find.text('Start learning'), findsNothing);
     });
   });
 
@@ -408,7 +418,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Change API key'));
       await t.pumpAndSettle();
-      expect(find.text('Gemini API key'), findsOneWidget);
+      expect(find.text('Gemini API key (optional)'), findsOneWidget);
       await t.pageBack();
       await t.pumpAndSettle();
       expect(await Secrets.apiKey(), 'test');

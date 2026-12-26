@@ -47,7 +47,8 @@ class _SetupScreenState extends State<SetupScreen> {
             );
       setState(() {
         _models = models;
-        _chatModel = pick('pro', widget.current?.chatModel);
+        // Flash for both: Pro's free allowance is tiny and would run out in a day.
+        _chatModel = pick('flash', widget.current?.chatModel);
         _fastModel = pick('flash', widget.current?.fastModel);
       });
     } catch (e) {
@@ -55,6 +56,13 @@ class _SetupScreenState extends State<SetupScreen> {
     } finally {
       setState(() => _busy = false);
     }
+  }
+
+  /// Use the app with ready-made questions and reminders; AI can be added later.
+  Future<void> _skip() async {
+    await Secrets.setFlag(Secrets.offlineMode, true);
+    unawaited(Notifier.requestPermissions().catchError((Object e) => debugPrint('permissions: $e')));
+    if (mounted) widget.onDone();
   }
 
   Future<void> _save() async {
@@ -100,12 +108,23 @@ class _SetupScreenState extends State<SetupScreen> {
             Text(Brand.tagline, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             const Text('Your data is stored on this phone. What is needed for a reply goes to Google with your key.'),
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
+            if (widget.current == null) ...[
+              FilledButton(
+                onPressed: _busy ? null : _skip,
+                child: const Text('Start with ready-made questions'),
+              ),
+              const SizedBox(height: 8),
+              const Text('No account or key needed. Add a Gemini key later to make cards on any topic and to chat.'),
+              const SizedBox(height: 24),
+              const Divider(),
+              const SizedBox(height: 16),
+            ],
             TextField(
               controller: _key,
               obscureText: true,
               decoration: const InputDecoration(
-                labelText: 'Gemini API key',
+                labelText: 'Gemini API key (optional)',
                 helperText: 'Get one at aistudio.google.com/apikey',
                 border: OutlineInputBorder(),
               ),

@@ -23,7 +23,7 @@ void main() {
   });
 
   test('text is readable on answers, and by day and night', () {
-    for (final c in [Palette.again, Palette.hard, Palette.good, Palette.easy, Palette.marigold]) {
+    for (final c in [Palette.again, Palette.hard, Palette.good, Palette.easy, Palette.accent]) {
       expect(_contrast(Palette.ink, c), greaterThanOrEqualTo(4.5));
     }
     for (final s in [lightTheme.colorScheme, darkTheme.colorScheme]) {

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
 import '../../core/app_context.dart';
+import '../../core/learning/deck.dart';
 import '../../core/learning/knocks.dart';
 import '../../core/suggestions.dart';
 import '../common/pick_field.dart';
@@ -57,7 +59,82 @@ class _StartFormState extends State<StartForm> {
       if (mounted) widget.onDone?.call();
     } catch (e) {
       debugPrint('start failed: $e');
-      if (mounted) setState(() => _error = 'That didn\'t work. Check your internet and try again.\n$e');
+      if (mounted) setState(() => _error = '$e\n\nYou can try again, or use ready-made questions below.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// No API key: ready-made questions are the way in.
+  Widget _withoutAi(TextTheme text) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Pick your first questions', style: text.headlineMedium),
+          const SizedBox(height: 8),
+          const Text('Ready-made and checked, no internet needed. Add a Gemini key in Me → Settings to make cards on any topic.'),
+          if (widget.askTimes) ...[
+            const SizedBox(height: 28),
+            Text('When should I knock?', style: text.headlineMedium),
+            const SizedBox(height: 12),
+            KnockTimes(plan: _plan, onChanged: (p) => setState(() => _plan = p)),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 16),
+            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ],
+          const SizedBox(height: 24),
+          FilledButton(onPressed: _busy ? null : _pickStarter, child: const Text('Choose a deck')),
+        ],
+      );
+
+  static const _starterDecks = [
+    'js-closures', 'js-coercion', 'js-event-loop', 'js-this', 'js-utilities', 'typescript',
+  ];
+
+  /// Ready-made cards that need no AI and no internet.
+  Future<void> _pickStarter() async {
+    final decks = <String, Deck>{};
+    for (final id in _starterDecks) {
+      try {
+        final json = await rootBundle.loadString('decks/$id.json');
+        decks[json] = Deck.parse(json);
+      } catch (e) {
+        debugPrint('deck $id: $e');
+      }
+    }
+    if (!mounted) return;
+    final json = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => ListView(
+        shrinkWrap: true,
+        children: [
+          const ListTile(
+            title: Text('Ready-made questions'),
+            subtitle: Text('No AI or internet needed'),
+          ),
+          for (final MapEntry(key: json, value: deck) in decks.entries)
+            ListTile(
+              leading: const Icon(Icons.style_outlined),
+              title: Text(deck.topic),
+              subtitle: Text('${deck.cards.length} questions'),
+              onTap: () => Navigator.pop(c, json),
+            ),
+        ],
+      ),
+    );
+    if (json == null) return;
+    if (widget.askTimes && _plan.problem != null) return setState(() => _error = _plan.problem);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.ctx.learning.importDeck(json);
+      if (widget.askTimes) await Knocks(widget.ctx.db, widget.ctx.scheduler).save(_plan);
+      if (mounted) widget.onDone?.call();
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -66,6 +143,7 @@ class _StartFormState extends State<StartForm> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    if (widget.ctx.gemini.apiKey.isEmpty) return _withoutAi(text);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -107,6 +185,12 @@ class _StartFormState extends State<StartForm> {
           onPressed: _busy ? null : _start,
           child: Text(_busy ? 'Writing your questions…' : widget.topic == null ? 'Start learning' : 'Add questions'),
         ),
+        if (widget.topic == null)
+          TextButton.icon(
+            onPressed: _busy ? null : _pickStarter,
+            icon: const Icon(Icons.style_outlined),
+            label: const Text('Or use ready-made questions'),
+          ),
       ],
     );
   }

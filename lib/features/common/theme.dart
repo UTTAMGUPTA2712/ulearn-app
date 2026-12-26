@@ -1,34 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// The app's colours. Calm water tones, with marigold for the one thing to do next.
+/// The app's colours. Quiet slate and navy, with one soft blue for the thing to do next.
 abstract final class Palette {
-  static const ink = Color(0xFF10252E);
-  static const petrol = Color(0xFF0E4656);
-  static const mist = Color(0xFFE9F1F2);
-  static const night = Color(0xFF0B2530);
-  static const marigold = Color(0xFFF6B93B);
+  static const ink = Color(0xFF0F172A);
+  static const petrol = Color(0xFF1E3A5F);
+  static const mist = Color(0xFFF4F6F8);
+  static const night = Color(0xFF0F172A);
+  static const accent = Color(0xFF9DB8E8);
 
   /// Error text on a topic's colour.
   static const errorText = Color(0xFFFFDAD3);
 
-  /// Marigold for text on a topic's colour.
-  static const accentText = Color(0xFFFFE0A3);
+  /// The accent for text on a topic's colour.
+  static const accentText = Color(0xFFC9D8F5);
 
   /// Answers and ratings. All are light enough for [ink] text.
-  static const again = Color(0xFFFFB3A6);
-  static const hard = Color(0xFFFFD58A);
-  static const good = Color(0xFFA9E5C0);
-  static const easy = Color(0xFFA9DCF2);
+  static const again = Color(0xFFF2B8B5);
+  static const hard = Color(0xFFEBD9A6);
+  static const good = Color(0xFFB4DCC2);
+  static const easy = Color(0xFFB5CFEA);
 
   /// One per topic. All are dark enough for white text, also with water on top.
   static const worlds = [
-    Color(0xFF12525F), // lagoon
-    Color(0xFF5C3054), // plum
-    Color(0xFF28523A), // moss
-    Color(0xFF1D4B80), // ocean
-    Color(0xFF7D3529), // brick
-    Color(0xFF4A3B86), // dusk
+    Color(0xFF1F3A5F), // navy
+    Color(0xFF334155), // slate
+    Color(0xFF134E4A), // pine
+    Color(0xFF312E81), // indigo
+    Color(0xFF3F3A52), // graphite violet
+    Color(0xFF334039), // olive
   ];
 
   /// The same topic always gets the same colour.
@@ -44,30 +44,30 @@ abstract final class Palette {
 final lightTheme = _build(ColorScheme.fromSeed(seedColor: Palette.petrol).copyWith(
   primary: Palette.petrol,
   onPrimary: Colors.white,
-  primaryContainer: const Color(0xFFC5E3E7),
+  primaryContainer: const Color(0xFFD6E2F3),
   onPrimaryContainer: Palette.ink,
-  secondaryContainer: const Color(0xFFD5E6E9),
+  secondaryContainer: const Color(0xFFE2E8F0),
   onSecondaryContainer: Palette.ink,
   error: const Color(0xFFB3372B),
   surface: Palette.mist,
   onSurface: Palette.ink,
-  onSurfaceVariant: const Color(0xFF45606A),
-  outline: const Color(0xFF6D8790),
-  outlineVariant: const Color(0xFFC3D3D7),
+  onSurfaceVariant: const Color(0xFF475569),
+  outline: const Color(0xFF64748B),
+  outlineVariant: const Color(0xFFD5DCE5),
   surfaceContainerLowest: Colors.white,
-  surfaceContainerLow: const Color(0xFFF6FAFA),
-  surfaceContainer: const Color(0xFFF6FAFA),
-  surfaceContainerHigh: const Color(0xFFF6FAFA),
-  surfaceContainerHighest: const Color(0xFFD9E6E8),
+  surfaceContainerLow: const Color(0xFFFAFBFC),
+  surfaceContainer: const Color(0xFFFFFFFF),
+  surfaceContainerHigh: const Color(0xFFFFFFFF),
+  surfaceContainerHighest: const Color(0xFFE2E8F0),
 ));
 
-final darkTheme = _build(_dark(Palette.night, const Color(0xFF93D5DF), const Color(0xFF06303A)));
+final darkTheme = _build(_dark(Palette.night, Palette.accent, const Color(0xFF0B1B33)));
 
 final _worldThemes = <Color, ThemeData>{};
 
 /// The theme of a full-screen page in a topic's colour. The same by day and night.
 ThemeData worldTheme(Color world) =>
-    _worldThemes[world] ??= _build(_dark(world, Palette.marigold, Palette.ink), accentText: Palette.accentText);
+    _worldThemes[world] ??= _build(_dark(world, Palette.accent, Palette.ink), accentText: Palette.accentText);
 
 ColorScheme _dark(Color surface, Color primary, Color onPrimary) {
   Color lift(double by) => Color.lerp(surface, Colors.white, by)!;
@@ -96,15 +96,15 @@ ColorScheme _dark(Color surface, Color primary, Color onPrimary) {
 ThemeData _build(ColorScheme scheme, {Color? accentText}) {
   final base = ThemeData(colorScheme: scheme, fontFamily: 'Atkinson');
   TextStyle? head(TextStyle? s, FontWeight weight, double height) =>
-      s?.copyWith(fontFamily: 'Gabarito', fontWeight: weight, height: height, letterSpacing: 0);
+      s?.copyWith(fontFamily: 'Atkinson', fontWeight: weight, height: height, letterSpacing: 0);
   final t = base.textTheme;
   final text = t.copyWith(
-    displayLarge: head(t.displayLarge, FontWeight.w700, 1),
-    displayMedium: head(t.displayMedium, FontWeight.w700, 1.05),
-    displaySmall: head(t.displaySmall, FontWeight.w700, 1.1),
-    headlineMedium: head(t.headlineMedium, FontWeight.w700, 1.2),
-    headlineSmall: head(t.headlineSmall, FontWeight.w500, 1.25),
-    titleLarge: head(t.titleLarge, FontWeight.w700, 1.25),
+    displayLarge: head(t.displayLarge, FontWeight.w600, 1.1),
+    displayMedium: head(t.displayMedium, FontWeight.w600, 1.15),
+    displaySmall: head(t.displaySmall, FontWeight.w600, 1.15),
+    headlineMedium: head(t.headlineMedium, FontWeight.w600, 1.25),
+    headlineSmall: head(t.headlineSmall, FontWeight.w600, 1.3),
+    titleLarge: head(t.titleLarge, FontWeight.w600, 1.3),
     titleMedium: t.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: 0),
     titleSmall: t.titleSmall?.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0),
     bodyLarge: t.bodyLarge?.copyWith(fontSize: 17, height: 1.5, letterSpacing: 0),
@@ -115,7 +115,7 @@ ThemeData _build(ColorScheme scheme, {Color? accentText}) {
     labelSmall: t.labelSmall?.copyWith(fontSize: 12, letterSpacing: 0),
   );
   final dark = scheme.brightness == Brightness.dark;
-  final button = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+  final button = RoundedRectangleBorder(borderRadius: BorderRadius.circular(8));
   const buttonSize = Size(64, 48);
   return base.copyWith(
     textTheme: text,
@@ -123,21 +123,29 @@ ThemeData _build(ColorScheme scheme, {Color? accentText}) {
     appBarTheme: AppBarTheme(
       backgroundColor: scheme.surface,
       scrolledUnderElevation: 0,
-      titleTextStyle: text.titleLarge?.copyWith(fontSize: 24, color: scheme.onSurface),
+      titleTextStyle: text.titleLarge?.copyWith(fontSize: 20, color: scheme.onSurface),
       systemOverlayStyle: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
           .copyWith(statusBarColor: Colors.transparent),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: scheme.surfaceContainer,
-      indicatorColor: Palette.marigold,
+      indicatorColor: scheme.primaryContainer,
       height: 72,
       iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
-          color: s.contains(WidgetState.selected) ? Palette.ink : scheme.onSurfaceVariant)),
+          color: s.contains(WidgetState.selected) ? scheme.onPrimaryContainer : scheme.onSurfaceVariant)),
       labelTextStyle: WidgetStateProperty.resolveWith((s) => text.labelSmall?.copyWith(
           color: s.contains(WidgetState.selected) ? scheme.onSurface : scheme.onSurfaceVariant)),
     ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: Palette.marigold, foregroundColor: Palette.ink, elevation: 2),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+        elevation: 1,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+    cardTheme: CardThemeData(
+        elevation: 0,
+        color: scheme.surfaceContainerLowest,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10), side: BorderSide(color: scheme.outlineVariant))),
     filledButtonTheme:
         FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: buttonSize, shape: button)),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -151,9 +159,9 @@ ThemeData _build(ColorScheme scheme, {Color? accentText}) {
       filled: true,
       fillColor: scheme.surfaceContainerLowest,
       border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: scheme.outlineVariant)),
+          borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: scheme.outlineVariant)),
       enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: scheme.outlineVariant)),
+          borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: scheme.outlineVariant)),
     ),
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: scheme.surfaceContainerLowest,

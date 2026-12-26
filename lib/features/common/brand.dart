@@ -5,13 +5,13 @@ import 'theme.dart';
 /// The words the app uses about itself. Also in the README and docs/STORE_LISTING.md.
 abstract final class Brand {
   static const name = 'LearnKnock';
-  static const tagline = 'Your phone asks. You remember.';
+  static const tagline = 'Short questions. Lasting knowledge.';
 }
 
 /// The logo: an L with a notification dot, because questions arrive as notifications.
 /// Same shape as android/app/src/main/res/drawable/ic_launcher_foreground.xml.
 class BrandMark extends StatelessWidget {
-  const BrandMark({super.key, this.size = 56, this.dot = Palette.easy});
+  const BrandMark({super.key, this.size = 56, this.dot = Palette.accent});
 
   final double size;
   final Color dot;
@@ -41,10 +41,10 @@ class _MarkPainter extends CustomPainter {
           letter,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 11
+            ..strokeWidth = 9
             ..strokeCap = StrokeCap.round
             ..strokeJoin = StrokeJoin.round
-            ..color = Palette.marigold);
+            ..color = Colors.white);
   }
 
   @override

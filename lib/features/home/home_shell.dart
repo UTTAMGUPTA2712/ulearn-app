@@ -32,11 +32,24 @@ class _HomeShellState extends State<HomeShell> {
 
   int _tab = _todayTab;
   StreamSubscription<String>? _taps;
+  StreamSubscription<ShownNotice>? _notices;
+  Timer? _ticker;
+  AppLifecycleListener? _lifecycle;
+  bool _ticking = false;
 
   @override
   void initState() {
     super.initState();
     _taps = Notifier.taps.listen(_openPayload);
+    _notices = Notifier.shown.listen(_showNotice);
+    // While the app is open, don't wait for Android's alarm: check for due
+    // schedules ourselves. This is also what pops them up inside the app.
+    _ticker = Timer.periodic(const Duration(seconds: 20), (_) => _tick());
+    _lifecycle = AppLifecycleListener(onResume: _tick);
+    _tick();
+    Notifier.allowed().then((ok) {
+      if (!ok) Notifier.requestPermissions().catchError((Object e) => debugPrint('permissions: $e'));
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => ShareIntake.listen(_openShare));
     if (!_launchHandled) {
       _launchHandled = true;
@@ -46,8 +59,54 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  Future<void> _tick() async {
+    if (_ticking) return;
+    _ticking = true;
+    try {
+      final ran = await widget.ctx.scheduler.runDue(widget.ctx);
+      if (ran > 0) await widget.ctx.scheduler.armNext();
+    } catch (e) {
+      debugPrint('foreground run failed: $e');
+    } finally {
+      _ticking = false;
+    }
+  }
+
+  /// A knock that arrived while the app is open, shown on screen as well.
+  void _showNotice(ShownNotice n) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..clearMaterialBanners()
+      ..showMaterialBanner(MaterialBanner(
+        leading: const Icon(Icons.notifications_active_outlined),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(n.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(n.body, maxLines: 3, overflow: TextOverflow.ellipsis),
+          ],
+        ),
+        actions: [
+          if (n.payload != null)
+            TextButton(
+              onPressed: () {
+                messenger.hideCurrentMaterialBanner();
+                _openPayload(n.payload!);
+              },
+              child: const Text('Open'),
+            ),
+          TextButton(onPressed: messenger.hideCurrentMaterialBanner, child: const Text('Dismiss')),
+        ],
+      ));
+  }
+
   @override
   void dispose() {
+    _ticker?.cancel();
+    _notices?.cancel();
+    _lifecycle?.dispose();
     _taps?.cancel();
     ShareIntake.stop();
     super.dispose();

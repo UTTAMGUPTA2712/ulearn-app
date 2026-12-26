@@ -12,6 +12,7 @@ import '../interview/interview_screens.dart';
 import '../learn/course_screen.dart';
 import '../learn/quiz_screen.dart';
 import '../learn/review_screen.dart';
+import '../schedules/schedules_screen.dart';
 import 'knock_times.dart';
 import 'start_form.dart';
 
@@ -125,7 +126,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   message: '${snap.data ?? 0} day streak',
                   child: Row(
                     children: [
-                      const Icon(Icons.local_fire_department, size: 22, color: Palette.marigold),
+                      const Icon(Icons.local_fire_department, size: 22, color: Palette.accent),
                       const SizedBox(width: 4),
                       Text('${snap.data ?? 0}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                     ],
@@ -142,18 +143,19 @@ class _TodayScreenState extends State<TodayScreen> {
             builder: (context, snap) {
               final data = snap.data, jobs = knocks.data;
               if (data == null || jobs == null) return const SizedBox();
-              return data.cards.isEmpty ? _first(jobs) : _today(context, data.cards, data.newLeft, jobs);
+              return data.cards.isEmpty ? _first(context, jobs) : _today(context, data.cards, data.newLeft, jobs);
             },
           ),
         ),
       );
 
   /// Nothing to learn yet.
-  Widget _first(List<Job> jobs) => ListView(
+  Widget _first(BuildContext context, List<Job> jobs) => ListView(
         // The two lists have their own scroll positions.
         key: const ValueKey('first'),
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
         children: [
+          if (_blocked) _blockedTile(Theme.of(context)),
           StartForm(ctx: widget.ctx, askTimes: jobs.isEmpty),
           const SizedBox(height: 24),
           _courses(),
@@ -171,14 +173,8 @@ class _TodayScreenState extends State<TodayScreen> {
       padding: const EdgeInsets.only(bottom: 32),
       children: [
         _hero(ready),
-        if (_blocked)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-            leading: Icon(Icons.notifications_off_outlined, color: theme.colorScheme.error),
-            title: const Text('I can\'t knock yet'),
-            subtitle: const Text('Notifications are off. Tap to turn them on.'),
-            onTap: _allow,
-          ),
+        _primaryActions(),
+        if (_blocked) _blockedTile(theme),
         _nextKnock(context, jobs),
         const Divider(),
         _heading(theme, 'You are learning'),
@@ -197,6 +193,40 @@ class _TodayScreenState extends State<TodayScreen> {
       ],
     );
   }
+
+  Widget _blockedTile(ThemeData theme) => ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+        leading: Icon(Icons.notifications_off_outlined, color: theme.colorScheme.error),
+        title: const Text('I can\'t knock yet'),
+        subtitle: const Text('Notifications are off. Tap to turn them on.'),
+        onTap: _allow,
+      );
+
+  /// Making cards and schedules are what the app is for, so they are never buried.
+  Widget _primaryActions() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _learnNew,
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text('Make cards'),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton.tonalIcon(
+                onPressed: () => _open(SchedulesScreen(ctx: widget.ctx)),
+                icon: const Icon(Icons.alarm),
+                label: const Text('Schedules'),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget _heading(ThemeData theme, String text) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
@@ -277,7 +307,7 @@ class _TodayScreenState extends State<TodayScreen> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       child: Material(
         color: Color.lerp(world, Colors.black, 0.28),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(10),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => _openReview(topic: t.topic),

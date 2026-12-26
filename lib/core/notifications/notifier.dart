@@ -13,8 +13,10 @@ class Notifier {
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
 
-  static const _channelId = 'ulearn_assistant';
-  static const _channelName = 'Assistant';
+  // A new id on purpose: Android keeps a channel's first importance forever, so
+  // the old one may have been created quiet and would never pop up.
+  static const _channelId = 'learnknock_knocks';
+  static const _channelName = 'Knocks and reminders';
 
   // Action ids
   static const cardAgain = 'card_again';
@@ -27,6 +29,11 @@ class Notifier {
   /// Payloads of notifications the user tapped while the app was running.
   static Stream<String> get taps => _taps.stream;
 
+  /// A notification shown while this isolate (the app) is running, so the app
+  /// can also pop it up on screen.
+  static final _shown = StreamController<ShownNotice>.broadcast();
+  static Stream<ShownNotice> get shown => _shown.stream;
+
   static Future<void> init() async {
     if (_ready) return;
     await _plugin.initialize(
@@ -36,6 +43,14 @@ class Notifier {
       onDidReceiveNotificationResponse: _onResponse,
       onDidReceiveBackgroundNotificationResponse: notificationActionBackground,
     );
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await android?.createNotificationChannel(const AndroidNotificationChannel(
+      _channelId,
+      _channelName,
+      description: 'Questions and reminders',
+      importance: Importance.max,
+    ));
     _ready = true;
   }
 
@@ -95,13 +110,25 @@ class Notifier {
           _channelId,
           _channelName,
           channelDescription: 'Questions and reminders',
-          importance: Importance.high,
-          priority: Priority.high,
+          importance: Importance.max,
+          priority: Priority.max,
+          category: AndroidNotificationCategory.reminder,
+          visibility: NotificationVisibility.public,
+          ticker: title,
           styleInformation: BigTextStyleInformation(body),
           actions: actions,
         ),
       ),
       payload: payload,
     );
+    _shown.add(ShownNotice(title, body, payload));
   }
+}
+
+class ShownNotice {
+  const ShownNotice(this.title, this.body, this.payload);
+
+  final String title;
+  final String body;
+  final String? payload;
 }
